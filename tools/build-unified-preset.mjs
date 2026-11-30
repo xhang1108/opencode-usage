@@ -152,6 +152,14 @@ const OVERRIDE_RATES = {
   // price at all and renders as unknown rather than free. This is the one place
   // a deliberately all-zero table is used as a price.
   "big-pickle": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  // StepFun Step 5 Preview — official list price from StepFun pricing page
+  // (https://platform.stepfun.ai/docs/en/guides/pricing/details): $1.00 / $2.70
+  // per 1M, cache read $0.10. OpenCode Go resells at the same rate. Cache write
+  // is not published separately (cache-miss input includes write), so 0.
+  "step-5-preview": [{ from: null, pricing: { flat: { input: 1, output: 2.7, cacheRead: 0.1, cacheWrite: 0 } } }],
+  // StepFun Step 5 (OpenCode Go id `step-5`) — same official list price as Step 5
+  // Preview: $1.00 / $2.70 per 1M, cache read $0.10.
+  "step-5": [{ from: null, pricing: { flat: { input: 1, output: 2.7, cacheRead: 0.1, cacheWrite: 0 } } }],
   // GPT-OSS 20B (user-supplied; no first-party OpenAI list price - gpt-oss
   // ships as open weights on Apache 2.0 and OpenAI never published a hosted
   // API rate for it; the 0.02/0.1 pair is a community/self-host estimate).
