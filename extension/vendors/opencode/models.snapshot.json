@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-11-30T16:46:46.578Z",
+  "capturedAt": "2026-12-01T23:42:20.627Z",
   "models": [
-    "beam-free",
+    "beam-contributor",
     "claude-haiku-5-5",
     "deepseek-v4-pro",
     "deepseek-v4.1-flash",

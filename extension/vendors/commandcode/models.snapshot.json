@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-30T16:46:46.667Z",
+  "capturedAt": "2026-12-01T23:42:20.696Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -60,6 +60,10 @@
     {
       "id": "Qwen/Qwen4-Max",
       "name": "Qwen 4 Max"
+    },
+    {
+      "id": "amazon/ergo-1.0",
+      "name": "Ergo 1.0"
     },
     {
       "id": "claude-fable-5",
