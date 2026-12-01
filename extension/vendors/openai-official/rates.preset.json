@@ -603,6 +603,28 @@
               }
             }
           }
+        },
+        {
+          "from": "2026-12-01T23:57:47.944Z",
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 272000,
+                "low": {
+                  "input": 5,
+                  "output": 30,
+                  "cacheRead": 0.5,
+                  "cacheWrite": 6.25
+                },
+                "high": {
+                  "input": 10,
+                  "output": 45,
+                  "cacheRead": 1,
+                  "cacheWrite": 12.5
+                }
+              }
+            }
+          }
         }
       ]
     },

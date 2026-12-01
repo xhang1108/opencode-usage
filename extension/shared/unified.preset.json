@@ -717,17 +717,6 @@
           "from": null,
           "pricing": {
             "flat": {
-              "input": 2,
-              "output": 10,
-              "cacheRead": 0.1,
-              "cacheWrite": 0
-            }
-          }
-        },
-        {
-          "from": "2026-12-01T00:00:00Z",
-          "pricing": {
-            "flat": {
               "input": 4,
               "output": 20,
               "cacheRead": 0.2,
@@ -742,17 +731,6 @@
       "rates": [
         {
           "from": null,
-          "pricing": {
-            "flat": {
-              "input": 2,
-              "output": 10,
-              "cacheRead": 0.1,
-              "cacheWrite": 0
-            }
-          }
-        },
-        {
-          "from": "2026-12-01T00:00:00Z",
           "pricing": {
             "flat": {
               "input": 4,
@@ -1618,6 +1596,28 @@
                   "output": 30,
                   "cacheRead": 0.8,
                   "cacheWrite": 10
+                }
+              }
+            }
+          }
+        },
+        {
+          "from": "2026-12-01T23:57:47.944Z",
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 272000,
+                "low": {
+                  "input": 5,
+                  "output": 30,
+                  "cacheRead": 0.5,
+                  "cacheWrite": 6.25
+                },
+                "high": {
+                  "input": 10,
+                  "output": 45,
+                  "cacheRead": 1,
+                  "cacheWrite": 12.5
                 }
               }
             }
@@ -3026,6 +3026,22 @@
       ]
     },
     {
+      "id": "qwen-3.1-audio-asr-flash-message",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.93,
+              "output": 0.7,
+              "cacheRead": 0.093,
+              "cacheWrite": 1.1625
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "qwen-3.5-122b-a10b",
       "rates": [
         {
@@ -3836,6 +3852,7 @@
     "openai-official:o3-mini": "o-3-mini",
     "openai-official:o3-pro": "o-3-pro",
     "openai-official:o4-mini": "o-4-mini",
+    "qwen-official:qwen-audio-3.1-asr-flash-message": "qwen-3.1-audio-asr-flash-message",
     "qwen-official:qwen-flash": "qwen-flash",
     "qwen-official:qwen-flash-2025-07-28": "qwen-flash",
     "qwen-official:qwen-flash-character": "qwen-flash-character",
@@ -4046,6 +4063,7 @@
     "fp:o:3:mini:": "o-3-mini",
     "fp:o:3:pro:": "o-3-pro",
     "fp:o:4:mini:": "o-4-mini",
+    "fp:qwen:3.1:base:audio-asr-flash-message": "qwen-3.1-audio-asr-flash-message",
     "fp:qwen:0:flash:": "qwen-flash",
     "fp:qwen:0:base:flash-character": "qwen-flash-character",
     "fp:qwen:0:max:": "qwen-max",

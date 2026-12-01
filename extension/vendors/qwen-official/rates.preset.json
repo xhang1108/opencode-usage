@@ -2,6 +2,7 @@
   "presetVersion": 2,
   "source": "qwen-official",
   "modelMap": {
+    "qwen-official:qwen-audio-3.1-asr-flash-message": "qwen-official:qwen-audio-3.1-asr-flash-message",
     "qwen-official:qwen-flash": "qwen-official:qwen-flash",
     "qwen-official:qwen-flash-2025-07-28": "qwen-official:qwen-flash-2025-07-28",
     "qwen-official:qwen-flash-character": "qwen-official:qwen-flash-character",
@@ -78,6 +79,23 @@
     "qwen-official:qwq-plus": "qwen-official:qwq-plus"
   },
   "targets": {
+    "qwen-official:qwen-audio-3.1-asr-flash-message": {
+      "label": "qwen-audio-3.1-asr-flash-message",
+      "scope": "qwen-official",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.93,
+              "output": 0.7,
+              "cacheRead": 0.093,
+              "cacheWrite": 1.1625
+            }
+          }
+        }
+      ]
+    },
     "qwen-official:qwen-flash": {
       "label": "qwen-flash",
       "scope": "qwen-official",

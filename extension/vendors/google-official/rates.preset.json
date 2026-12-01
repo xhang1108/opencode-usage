@@ -16,17 +16,6 @@
           "from": null,
           "pricing": {
             "flat": {
-              "input": 2,
-              "output": 10,
-              "cacheRead": 0.1,
-              "cacheWrite": 0
-            }
-          }
-        },
-        {
-          "from": "2026-12-01T00:00:00Z",
-          "pricing": {
-            "flat": {
               "input": 4,
               "output": 20,
               "cacheRead": 0.2,
@@ -42,17 +31,6 @@
       "rates": [
         {
           "from": null,
-          "pricing": {
-            "flat": {
-              "input": 2,
-              "output": 10,
-              "cacheRead": 0.1,
-              "cacheWrite": 0
-            }
-          }
-        },
-        {
-          "from": "2026-12-01T00:00:00Z",
           "pricing": {
             "flat": {
               "input": 4,
