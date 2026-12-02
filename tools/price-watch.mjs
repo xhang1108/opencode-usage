@@ -5,8 +5,10 @@
 //
 // Safety:
 //  * A parse whose model count drops below the committed snapshot is a suspected
-//    partial scrape: it refuses to write until a human re-runs with
-//    --allow-shrink (see assertNotSuspiciousShrink).
+//    partial scrape: it refetches once, then refuses to write until a human
+//    re-runs with --allow-shrink (see assertNotSuspiciousShrink).
+//  * --allow-shrink records the dropped ids in snapshot-shrink-allowlist.json, so
+//    a real retirement stays auditable and npm test accepts the new snapshot.
 //  * Every source is attempted; a failing source leaves the run RED but never
 //    blocks a healthy source's snapshot/preset from being written.
 //
@@ -22,12 +24,13 @@ import { fileURLToPath } from "node:url";
 import {
   VENDORS,
   loadParser,
-  listSnapshots,
   modelsKey,
   loadSnapshots,
   writeSnapshot,
   rebuildPreset,
   assertNotSuspiciousShrink,
+  recordShrinkApproval,
+  droppedIds,
   mergeSnapshots,
 } from "./price-watch-lib.mjs";
 
@@ -52,25 +55,40 @@ async function fetchPage(url, source) {
 
 export async function watchOne(source, cfg, { allowShrink = false } = {}) {
   const parser = await loadParser(cfg);
-  const capturedAt = new Date().toISOString();
-  const parts = [];
-  for (const url of cfg.pages && cfg.pages.length ? cfg.pages : [cfg.url]) {
-    parts.push(parser.snapshotFromPage(await fetchPage(url, source), capturedAt, { source }));
-  }
-  const snapshot = mergeSnapshots(source, capturedAt, parts);
 
-  const files = listSnapshots(cfg);
+  const capture = async () => {
+    const capturedAt = new Date().toISOString();
+    const parts = [];
+    for (const url of cfg.pages && cfg.pages.length ? cfg.pages : [cfg.url]) {
+      parts.push(parser.snapshotFromPage(await fetchPage(url, source), capturedAt, { source }));
+    }
+    return mergeSnapshots(source, capturedAt, parts);
+  };
+
+  const latest = loadSnapshots(cfg).slice(-1)[0];
+  let snapshot = await capture();
+  // A transient partial page looks exactly like a retirement, so refetch once
+  // before asking a human to confirm. Qwen's pricing page has dropped its flash
+  // rows for a single request and restored them on the next one.
+  if (latest && !allowShrink) {
+    try {
+      assertNotSuspiciousShrink(latest, snapshot, { source });
+    } catch (e) {
+      if (e.code !== "SUSPICIOUS_SHRINK") throw e;
+      console.warn(`${source}: model count shrank; refetching once before failing`);
+      snapshot = await capture();
+      assertNotSuspiciousShrink(latest, snapshot, { source });
+    }
+  }
+
   let wrote = false;
-  if (files.length === 0) {
+  if (!latest) {
     writeSnapshot(cfg, snapshot);
     wrote = true;
-  } else {
-    const latest = loadSnapshots(cfg).slice(-1)[0];
-    assertNotSuspiciousShrink(latest, snapshot, { source, allowShrink });
-    if (modelsKey(latest) !== modelsKey(snapshot)) {
-      writeSnapshot(cfg, snapshot);
-      wrote = true;
-    }
+  } else if (modelsKey(latest) !== modelsKey(snapshot)) {
+    const file = writeSnapshot(cfg, snapshot);
+    if (allowShrink) recordShrinkApproval(source, file, droppedIds(latest, snapshot));
+    wrote = true;
   }
   const out = await rebuildPreset(source, cfg);
   return { ...out, wrote };

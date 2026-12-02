@@ -148,6 +148,15 @@ export function modelsKey(snapshot) {
   return JSON.stringify(Object.entries(snapshot.models || {}).sort());
 }
 
+// Ids present in `previous` but missing from `next`, sorted. Used by the shrink
+// guard and by recordShrinkApproval so both agree on what was dropped.
+export function droppedIds(previous, next) {
+  const nextSet = new Set(Object.keys((next && next.models) || {}));
+  return Object.keys((previous && previous.models) || {})
+    .filter((id) => !nextSet.has(id))
+    .sort();
+}
+
 // Refuse to write when the new model count drops below the committed snapshot's:
 // a partial/truncated fetch or a vendor layout change would otherwise silently
 // gut the history. Real retirements look identical, so the operator can override
@@ -159,15 +168,30 @@ export function assertNotSuspiciousShrink(previous, next, { source, allowShrink 
   const nextIds = Object.keys((next && next.models) || {});
   const prevIds = Object.keys(prevModels);
   if (nextIds.length >= prevIds.length) return;
-  const nextSet = new Set(nextIds);
-  const dropped = prevIds.filter((id) => !nextSet.has(id)).sort();
-  throw new Error(
+  const dropped = droppedIds(previous, next);
+  const err = new Error(
     `refusing to write: model count dropped ${prevIds.length} -> ${nextIds.length} ` +
-      `(dropped ${dropped.length}: ${dropped.join(", ")}). If this change is real, re-run ` +
+      `(dropped ${dropped.length}: ${dropped.join(", ")}). If this is a real retirement, re-run ` +
       `node tools/price-watch.mjs --source ${source} --allow-shrink, or dispatch the ` +
-      `"Price watch" workflow with allow_shrink = true. A real retirement also has to be ` +
-      `named in tools/snapshot-shrink-allowlist.json or CI rejects the new snapshot.`,
+      `"Price watch" workflow with allow_shrink = true; that records the dropped ids in ` +
+      `tools/snapshot-shrink-allowlist.json so CI accepts the new snapshot.`,
   );
+  err.code = "SUSPICIOUS_SHRINK";
+  throw err;
+}
+
+// Persist an approved shrink so the snapshot-integrity test sees the retirement
+// (vendor -> snapshot file -> dropped ids). Called by watchOne() when the run was
+// made with --allow-shrink, which is what makes the documented workflow dispatch
+// work end to end instead of failing npm test on an unrecorded drop.
+export function recordShrinkApproval(source, file, dropped, { root = ROOT } = {}) {
+  if (!dropped || dropped.length === 0) return null;
+  const path = resolve(root, "tools/snapshot-shrink-allowlist.json");
+  const doc = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const vendor = (doc[source] = doc[source] || {});
+  vendor[file] = [...new Set(dropped)].sort();
+  writeFileSync(path, JSON.stringify(doc, null, 2) + "\n");
+  return path;
 }
 
 // True when `text` has the shape rebuildPreset() emits for rates.source.json:

@@ -1,13 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, rmSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { tmpdir } from "node:os";
 
 import {
   snapshotFilename,
   isoFromWayback,
   modelsKey,
   assertNotSuspiciousShrink,
+  droppedIds,
+  recordShrinkApproval,
   isGeneratedSourceMirror,
   sourceMirrorDecision,
   listSnapshots,
@@ -56,6 +59,44 @@ test("assertNotSuspiciousShrink names the dropped ids and the exact re-run comma
 
 test("assertNotSuspiciousShrink treats an empty baseline object as no previous snapshot", () => {
   assert.doesNotThrow(() => assertNotSuspiciousShrink({ models: {} }, snap(["a"]), { source: "xai-official" }));
+});
+
+test("assertNotSuspiciousShrink tags the error so watchOne can retry once", () => {
+  assert.throws(
+    () => assertNotSuspiciousShrink(snap(["a", "b"]), snap(["a"]), { source: "xai-official" }),
+    (e) => e.code === "SUSPICIOUS_SHRINK",
+  );
+});
+
+test("droppedIds lists ids missing from the new snapshot, sorted", () => {
+  assert.deepEqual(droppedIds(snap(["c", "a", "b"]), snap(["b"])), ["a", "c"]);
+  assert.deepEqual(droppedIds(snap(["a"]), snap(["a", "b"])), []);
+  assert.deepEqual(droppedIds(null, snap(["a"])), []);
+});
+
+test("recordShrinkApproval records sorted dropped ids under the snapshot file", () => {
+  const root = mkdtempSync(join(tmpdir(), "price-watch-allowlist-"));
+  try {
+    mkdirSync(join(root, "tools"), { recursive: true });
+    const path = join(root, "tools/snapshot-shrink-allowlist.json");
+    writeFileSync(
+      path,
+      JSON.stringify({ "deepseek-official": { "20241107T075055Z.json": ["deepseek-coder"] } }, null, 2) + "\n",
+    );
+
+    recordShrinkApproval("xai-official", "20261120T142413Z.json", ["b", "a", "a"], { root });
+
+    const doc = JSON.parse(readFileSync(path, "utf8"));
+    assert.deepEqual(doc["xai-official"]["20261120T142413Z.json"], ["a", "b"]);
+    assert.deepEqual(doc["deepseek-official"], { "20241107T075055Z.json": ["deepseek-coder"] });
+    assert.ok(readFileSync(path, "utf8").endsWith("\n"), "file keeps a trailing newline");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("recordShrinkApproval is a no-op when nothing was dropped", () => {
+  assert.equal(recordShrinkApproval("xai-official", "x.json", []), null);
 });
 
 // --- deepseek min-model floor (live layout only) -----------------------------

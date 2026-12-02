@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       allow_shrink:
-        description: "Accept a model-count drop as a real retirement (yes, the change must also be listed in tools/snapshot-shrink-allowlist.json or CI fails)"
+        description: "Accept a model-count drop as a real retirement (the run records it in tools/snapshot-shrink-allowlist.json so CI accepts the snapshot)"
         type: boolean
         default: false
 

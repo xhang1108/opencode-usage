@@ -2,6 +2,9 @@
   "xai-official": {
     "20261120T142413Z.json": [
       "grok-build-0.1"
+    ],
+    "20261202T154307Z.json": [
+      "grok-build-0.1"
     ]
   },
   "deepseek-official": {
