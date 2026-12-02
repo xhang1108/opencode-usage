@@ -14,10 +14,10 @@ test("workspaceList groups by source:workspaceID and sorts", () => {
     { source: "opencode" }, // unknown workspace id
   ]);
   assert.deepEqual(list, [
-    { id: "mimo:wrk_a", source: "mimo", count: 1 },
     { id: "opencode:wrk_a", source: "opencode", count: 1 },
     { id: "opencode:wrk_b", source: "opencode", count: 2 },
     { id: "opencode:wrk_unknown", source: "opencode", count: 1 },
+    { id: "mimo:wrk_a", source: "mimo", count: 1 },
   ]);
   assert.deepEqual(workspaceList([]), []);
 });

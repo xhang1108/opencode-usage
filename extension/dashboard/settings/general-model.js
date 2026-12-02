@@ -13,8 +13,13 @@ export function workspaceList(records) {
     entry.count++;
     byWs.set(id, entry);
   }
+  const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
+  const rank = (s) => {
+    const i = PLATFORM_ORDER.indexOf(s);
+    return i === -1 ? 99 : i;
+  };
   return [...byWs.values()].sort(
-    (a, b) => String(a.source).localeCompare(String(b.source)) || String(a.id).localeCompare(String(b.id))
+    (a, b) => rank(a.source) - rank(b.source) || String(a.source).localeCompare(String(b.source)) || String(a.id).localeCompare(String(b.id))
   );
 }
 

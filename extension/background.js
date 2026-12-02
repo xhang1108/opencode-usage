@@ -557,7 +557,14 @@ async function handleGetDatabase() {
     })
   );
 
-  for (const [source, map] of Object.entries(vendorMaps)) {
+  const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq"];
+  const orderedVendorSources = Object.keys(vendorMaps).sort((a, b) => {
+    const ia = PLATFORM_ORDER.indexOf(a);
+    const ib = PLATFORM_ORDER.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+  });
+  for (const source of orderedVendorSources) {
+    const map = vendorMaps[source];
     const vendor = ((registry && registry.vendors) || []).find((v) => v && v.source === source);
     stores.push(
       databaseStoreFrom({
