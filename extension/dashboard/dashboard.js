@@ -13,7 +13,7 @@ import { createTimeReminder } from "./views/time-reminder.js";
 import { initDecorBg } from "./views/decor.js";
 import { fmtMoney, escHTML, workspaceName } from "./views/format.js";
 import { readSettings, loadPricing, loadUnifiedPreset, isSourceEnabled, saveVendorSettings, saveUnifiedPricing, saveUnifiedPricingBackup, loadUnifiedPricingBackup, saveDefaultCrawl, saveWorkspaceLabels, saveUnmappedFirstSeen, saveSpendEntries } from "./settings/store.js";
-import { normalizeUnifiedPricing, buildUnifiedIndex, priceUnified, unifiedRateModels } from "../shared/unified.js";
+import { normalizeUnifiedPricing, validateUnifiedPricing, buildUnifiedIndex, priceUnified, unifiedRateModels } from "../shared/unified.js";
 import { putRecord } from "../shared/stores.js";
 import { computePresetDrift } from "../shared/preset-drift.js";
 import { createSettingsModal } from "./settings/tabs.js";
@@ -182,14 +182,61 @@ function renderSettingsPage(tab) {
   else if (tab === "how") renderHowItWorks(settings.registry);
 }
 
+const REMOTE_PRICELIST_KEY = "remoteUnifiedPricing";
+const REMOTE_PRICELIST_DATE_KEY = "remoteUnifiedPricingDate";
+
+// Fetch the latest shipped pricelist from GitHub at most once per day. Falls
+// back to the cached copy, then the bundled preset, when offline or the API
+// fails. Never overwrites the user's stored list; it only feeds shippedPreset
+// (the drift yardstick).
+async function fetchRemotePricelist() {
+  const today = new Date().toISOString().slice(0, 10);
+  let cached = null;
+  try {
+    cached = await chrome.storage.local.get([REMOTE_PRICELIST_KEY, REMOTE_PRICELIST_DATE_KEY]);
+  } catch (e) {
+    cached = {};
+  }
+  if (cached && cached[REMOTE_PRICELIST_DATE_KEY] === today && cached[REMOTE_PRICELIST_KEY]) {
+    const norm = normalizeUnifiedPricing(cached[REMOTE_PRICELIST_KEY]);
+    return norm.groups.length > 0 ? norm : null;
+  }
+  try {
+    const url = "https://api.github.com/repos/xhang1108/opencode-usage/contents/extension/shared/unified.preset.json?ref=main";
+    const res = await fetch(url, { headers: { Accept: "application/vnd.github.v3+json" } });
+    if (!res.ok) throw new Error("http " + res.status);
+    const json = await res.json();
+    if (!json || typeof json.content !== "string") throw new Error("no content");
+    const raw = atob(String(json.content).replace(/\\n/g, ""));
+    const parsed = normalizeUnifiedPricing(JSON.parse(raw));
+    if (!parsed || !Array.isArray(parsed.groups) || parsed.groups.length === 0) throw new Error("empty preset");
+    if (validateUnifiedPricing(parsed).length) throw new Error("invalid preset");
+    try {
+      await chrome.storage.local.set({ [REMOTE_PRICELIST_KEY]: parsed, [REMOTE_PRICELIST_DATE_KEY]: today });
+    } catch (e) {}
+    return parsed;
+  } catch (e) {
+    if (cached && cached[REMOTE_PRICELIST_KEY]) {
+      const norm = normalizeUnifiedPricing(cached[REMOTE_PRICELIST_KEY]);
+      if (norm.groups.length > 0) return norm;
+    }
+    return null;
+  }
+}
+
 async function reloadSettings() {
   settings = await readSettings();
   // Fetched once per page: it is both the fallback when nothing is stored and
   // the yardstick the stored list is compared against (globalPresetDrift). A
   // failed/empty read stays null so the update offer can never wipe the list.
   if (!shippedPreset) {
-    const shipped = await loadUnifiedPreset();
-    shippedPreset = shipped.groups.length > 0 ? shipped : null;
+    const remote = await fetchRemotePricelist();
+    if (remote) {
+      shippedPreset = remote;
+    } else {
+      const shipped = await loadUnifiedPreset();
+      shippedPreset = shipped.groups.length > 0 ? shipped : null;
+    }
   }
   // No stored pricelist yet -> start from the shipped default preset.
   unifiedPricing = settings.unifiedStored ? settings.unifiedPricing : normalizeUnifiedPricing(shippedPreset);

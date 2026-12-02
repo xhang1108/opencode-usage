@@ -614,7 +614,7 @@ for (const [root, id] of rootToGroupId) {
   if (flags.length) mergeNotes.push({ id, flags, fps: fps.slice().sort() });
 }
 
-const preset = { enabled: true, groups, assign: finalAssign };
+const preset = { version: new Date().toISOString().slice(0, 10), enabled: true, groups, assign: finalAssign };
 const serialized = JSON.stringify(preset, null, 2) + "\n";
 const outPath = resolve(root, "extension/shared/unified.preset.json");
 const stats = `groups=${groups.length} assign=${Object.keys(finalAssign).length} fingerprints=${parent.size}`;
