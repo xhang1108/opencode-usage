@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.0 - 2026-12-02
+
+This is a major update: the price list is now versioned and can be refreshed from GitHub without reinstalling the extension, and many previously unpriced models now have prices.
+
+### Added
+
+- **Versioned remote price list.** `shared/unified.preset.json` now carries a `version` (date). The dashboard fetches the latest version from GitHub at most once per day (on first load), caches it locally, and falls back to the cached or bundled copy when offline. The existing "Update price list" notice and Undo flow are reused, so user-edited prices are never silently overwritten.
+- **Manual / provisional prices for models without an official per-token price.** Grok 4.1 Fast, Beam, Crouton Alpha (Muse Ember), Fledge Alpha (Inkling 2 Small), Ant Ling variants (Ling 3.0 Flash, Sante, Fin), Arcee Trinity Large Preview and Tongyi DeepResearch 30B are now priced. Arcee and Tongyi entries are marked provisional until the vendors publish official rates.
+- **Stealth reveals priced via aliases.** `sherlock-dash-alpha` / `sherlock-think-alpha` now resolve to Grok 4.1 Fast non-reasoning / reasoning through `model-aliases.json`.
+- **Free Beam variants priced.** `beam-free` and `beam-contributor` are billed at the hosted rate ($0.40 / $1.20 per 1M) instead of showing as unpriced.
+
+### Changed
+
+- **Price list updates no longer require an extension update.** The dashboard compares the stored list against the remote shipped list and offers a one-click update with Undo.
+- **CI keeps the price list current.** `price-watch` rebuilds `unified.preset.json` and commits it automatically, so the remote copy tracks daily price changes.
+
+### Fixed
+
+- **Unpriced model count reduced.** Iceman Contributor, Crouton Alpha, Fledge Alpha, Ling variants and Beam no longer appear as unpriced where a price is available.
+
 ## 1.8.3 - 2026-12-02
 
 ### Fixed
