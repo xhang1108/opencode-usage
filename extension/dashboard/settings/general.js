@@ -23,11 +23,16 @@ function ensureCrawlSelect() {
 }
 
 export function renderGeneral(ctx) {
+  const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
+  const rank = (s) => {
+    const i = PLATFORM_ORDER.indexOf(s);
+    return i === -1 ? 99 : i;
+  };
   const vendors = (ctx.settings.registry && ctx.settings.registry.vendors) || [];
-  const crawlVendors = vendors.filter((v) => v.crawl);
+  const crawlVendors = vendors.filter((v) => v.crawl).sort((a, b) => rank(a.source) - rank(b.source) || String(a.source).localeCompare(String(b.source)));
+  const enabledCrawl = crawlVendors.filter((v) => ctx.isEnabled(v.source));
 
   const sel = document.getElementById("generalDefaultCrawl");
-  const enabledCrawl = crawlVendors.filter((v) => ctx.isEnabled(v.source));
   if (!enabledCrawl.some((v) => v.source === ctx.settings.defaultCrawl)) {
     ctx.settings.defaultCrawl = enabledCrawl.length ? enabledCrawl[0].source : "";
   }
