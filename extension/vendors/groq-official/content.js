@@ -45,9 +45,24 @@
     return import(chrome.runtime.getURL("vendors/groq-official/mapper.js"));
   }
 
-  // The Stytch B2B session JWT lives in a readable cookie; it rotates every
-  // ~5 minutes, so it is re-read for every request.
-  function readJwt() {
+  // The Stytch B2B session JWT is an httpOnly cookie on .groq.com, so it is
+  // not visible to document.cookie. Ask the extension background (which has the
+  // `cookies` permission) for it; fall back to document.cookie for older tabs.
+  // It rotates every ~5 minutes, so it is re-read for every request.
+  async function readJwt() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "groq-read-jwt" });
+      if (res && res.ok && typeof res.jwt === "string") {
+        let v = res.jwt.replace(/^Bearer\s+/i, "").replace(/^"|"$/g, "");
+        if (v.startsWith("{")) {
+          try {
+            const o = JSON.parse(v);
+            v = o.value || o.jwt || o.token || "";
+          } catch (e) {}
+        }
+        if (v && v.length > 100) return v;
+      }
+    } catch (e) {}
     try {
       for (const c of String(document.cookie || "").split(";")) {
         const i = c.indexOf("=");
@@ -71,7 +86,7 @@
   // need a second click once the page had finished loading.
   async function waitForFreshJwt(staleJwt, deadline) {
     for (;;) {
-      const jwt = readJwt();
+      const jwt = await readJwt();
       if (jwt && jwt !== staleJwt) return jwt;
       if (Date.now() >= deadline) return null;
       await sleep(AUTH_POLL_MS);
@@ -98,7 +113,7 @@
         jwt = await waitForFreshJwt(staleJwt, authDeadline);
         if (!jwt) throw authError("Groq: session expired or access denied — reload the console tab and sync again");
       } else {
-        jwt = readJwt() || (await waitForFreshJwt(null, Date.now() + AUTH_WAIT_MS));
+        jwt = (await readJwt()) || (await waitForFreshJwt(null, Date.now() + AUTH_WAIT_MS));
         if (!jwt) throw authError("Groq: not logged in (no stytch_session_jwt cookie) — open console.groq.com and sign in");
       }
       let res;

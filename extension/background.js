@@ -39,6 +39,7 @@ const CONTENT_SCRIPT_TYPES = new Set([
   "info",
   "vendor-crawl-data",
   "vendor-crawl-done",
+  "groq-read-jwt",
 ]);
 
 // Vendor sources whose content script is allowed to write crawl data, keyed by
@@ -153,6 +154,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .then(sendResponse)
         .catch((e) => sendResponse({ ok: false, error: String(e.message || e) }));
       return true;
+
+    case "groq-read-jwt": {
+      (async () => {
+        try {
+          let cookie = null;
+          for (const url of ["https://console.groq.com/", "https://api.groq.com/"]) {
+            try {
+              cookie = await chrome.cookies.get({ url, name: "stytch_session_jwt" });
+            } catch (e) {
+              cookie = null;
+            }
+            if (cookie && cookie.value) break;
+          }
+          sendResponse({ ok: true, jwt: cookie ? cookie.value : null });
+        } catch (e) {
+          sendResponse({ ok: false, error: String((e && e.message) || e) });
+        }
+      })();
+      return true;
+    }
 
     case "get-status":
       sendGetStatus()
