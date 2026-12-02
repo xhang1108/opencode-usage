@@ -65,7 +65,7 @@ export function renderUnified(ctx) {
   const { groupOf, unassigned, structural } = boardModel(unified, keys);
 
   const board = `
-    <p class="modal-hint">Unified pricing: one price list for every vendor, keyed by <code>source:model</code>. Drag models into a group; models in the same group share its rate table (same <code>from</code>-dated versions, peak/off-peak windows and tiers as the fallback prices). A model in no group is <strong>unpriced</strong>.</p>
+    <p class="modal-hint">Unified pricing: one price list for every vendor, keyed by <code>source:model</code>. Drag models into a group to share its rates; ungrouped models are unpriced. The list auto-syncs from GitHub daily and keeps your edits.</p>
     <details class="up-json-details">
       <summary>Paste / copy the whole price list as JSON</summary>
       <p class="modal-hint" style="margin:8px 0;">Paste a <code>{ enabled, groups, assign }</code> object and press Apply — the board re-arranges to match.</p>
@@ -106,7 +106,7 @@ export function renderUnified(ctx) {
         </label>
         <div class="settings-vendor-text">
           <strong>Unified pricing</strong>
-          <span class="settings-vendor-meta">Bill every vendor from your own price list. Vendor-reported spend is ignored, except per-second sources like groq.</span>
+          <span class="settings-vendor-meta">Bill every vendor from your price list; vendor spend is ignored except per-second sources like groq. The list auto-syncs from GitHub daily; your edits stay.</span>
         </div>
       </div>
     </div>`;
