@@ -156,12 +156,9 @@ const BASE_SECTIONS = [
 // from each descriptor's `notes` (rendered as bullets), so adding or changing an
 // adapter only means editing vendors/<source>/vendor.json.
 async function loadVendorSections(registry) {
-  const vendors = ((registry && registry.vendors) || []).slice();
-  vendors.sort((a, b) => {
-    if (a.source === "opencode") return -1;
-    if (b.source === "opencode") return 1;
-    return String(a.label || a.source).localeCompare(String(b.label || b.source));
-  });
+  const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
+  const rank = (s) => { const i = PLATFORM_ORDER.indexOf(s); return i === -1 ? 99 : i; };
+  const vendors = ((registry && registry.vendors) || []).slice().sort((a, b) => rank(a && a.source) - rank(b && b.source) || String((a && a.source) || "").localeCompare(String((b && b.source) || "")));
   const sections = [];
   for (const v of vendors) {
     let notes = [];
