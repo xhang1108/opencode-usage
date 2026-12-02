@@ -308,6 +308,23 @@
       ]
     },
     {
+      "model": "glm-5.4",
+      "label": "GLM-5.4",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.4,
+              "output": 4.4,
+              "cacheRead": 0.26,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "model": "glm-ocr",
       "label": "GLM-OCR",
       "rates": [

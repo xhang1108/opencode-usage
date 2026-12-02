@@ -1144,6 +1144,22 @@
       ]
     },
     {
+      "id": "glm-5.4",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.4,
+              "output": 4.4,
+              "cacheRead": 0.26,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "glm-ocr",
       "rates": [
         {
@@ -4166,6 +4182,7 @@
     "zai-official:glm-5.3-flash": "glm-5.3-flash",
     "zai-official:glm-5.3-flashx": "glm-5.3-flashx",
     "zai-official:glm-5.3-flashx-legal": "glm-5.3-flashx-legal",
+    "zai-official:glm-5.4": "glm-5.4",
     "zai-official:glm-ocr": "glm-ocr",
     "longcat-official:longcat-2.0": "longcat-2.0",
     "longcat-official:longcat-2.5": "longcat-2.5",
@@ -4354,6 +4371,7 @@
     "fp:glm:5:base:": "glm-5",
     "fp:glm:5.3:base:flashx": "glm-5.3-flashx",
     "fp:glm:5.3:base:flashx-legal": "glm-5.3-flashx-legal",
+    "fp:glm:5.4:base:": "glm-5.4",
     "fp:glm:0:base:ocr": "glm-ocr",
     "fp:longcat:2.5:base:": "longcat-2.5",
     "fp:longcat:2.5:preview:": "longcat-2.5-preview",
