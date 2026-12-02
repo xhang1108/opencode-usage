@@ -15,20 +15,12 @@ This is a major update: the price list is now versioned and can be refreshed fro
 
 - **Price list updates no longer require an extension update.** The dashboard compares the stored list against the remote shipped list and offers a one-click update with Undo.
 - **CI keeps the price list current.** `price-watch` rebuilds `unified.preset.json` and commits it automatically, so the remote copy tracks daily price changes.
+- **`cookies` permission added** to `manifest.json` so the Groq crawler can read the httpOnly session cookie. Optional host access for `console.groq.com` / `api.groq.com` still has to be granted under Settings → Vendors for the cookie read to succeed.
 
 ### Fixed
 
 - **Unpriced model count reduced.** Iceman Contributor, Crouton Alpha, Fledge Alpha, Ling variants and Beam no longer appear as unpriced where a price is available.
-
-## 1.8.3 - 2026-12-02
-
-### Fixed
-
 - **Groq sync no longer reports "not logged in".** Groq moved the `stytch_session_jwt` to an httpOnly cookie on `.groq.com`, so `document.cookie` in the content script could never see it. The crawler now reads the cookie through the extension `cookies` permission (background-mediated `chrome.cookies.get`), with the old `document.cookie` path retained as a fallback. Org ids and the JWT are still discovered at runtime; nothing is hardcoded.
-
-### Changed
-
-- **`cookies` permission added** to `manifest.json` so the Groq crawler can read the httpOnly session cookie. Optional host access for `console.groq.com` / `api.groq.com` still has to be granted under Settings → Vendors for the cookie read to succeed.
 
 ## 1.8.2 - 2026-11-22
 
