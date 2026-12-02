@@ -9,7 +9,9 @@ import { vendorMeta, hasOrigins } from "./vendors-model.js";
 
 export function renderVendors(ctx) {
   const wrap = document.getElementById("vendorsList");
-  const vendors = (ctx.settings.registry && ctx.settings.registry.vendors) || [];
+  const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
+  const rank = (s) => { const i = PLATFORM_ORDER.indexOf(s); return i === -1 ? 99 : i; };
+  const vendors = ((ctx.settings.registry && ctx.settings.registry.vendors) || []).slice().sort((a, b) => rank(a && a.source) - rank(b && b.source) || String((a && a.source) || "").localeCompare(String((b && b.source) || "")));
   wrap.innerHTML = "";
 
   if (vendors.length === 0) {
