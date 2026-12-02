@@ -1131,6 +1131,38 @@
           }
         }
       ]
+    },
+    {
+      "model": "beam-free",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.4,
+              "output": 1.2,
+              "cacheRead": 0.04,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": "beam-contributor",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.4,
+              "output": 1.2,
+              "cacheRead": 0.04,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -30,6 +30,18 @@
       "canonical": "step-5",
       "evidence": "https://x.com/opencode/status/2127435851017916564",
       "note": "OpenCode's stealth model HungerG is Step 5 from StepFun (per OpenCode's own post). Reported as opencode hungerg-free (free limited-time window) and on Qoder. Free window aside, it prices at Step 5's official list price."
+    },
+    {
+      "match": ["sherlock-dash"],
+      "canonical": "grok-4-1-fast-non-reasoning",
+      "evidence": "User: Grok 4.1 Fast corresponds to sherlock-dash/think-alpha",
+      "note": "OpenRouter stealth labels sherlock-dash-alpha / sherlock-think-alpha are Grok 4.1 Fast non-reasoning / reasoning."
+    },
+    {
+      "match": ["sherlock-think"],
+      "canonical": "grok-4-1-fast-reasoning",
+      "evidence": "User: Grok 4.1 Fast corresponds to sherlock-dash/think-alpha",
+      "note": "OpenRouter stealth labels sherlock-dash-alpha / sherlock-think-alpha are Grok 4.1 Fast non-reasoning / reasoning."
     }
   ]
 }

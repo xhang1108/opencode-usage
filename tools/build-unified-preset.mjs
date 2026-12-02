@@ -247,7 +247,53 @@ const OVERRIDE_RATES = {
   // kimi-k3); priced as the underlying k3 model per author decision.
   "kimi-3-k-7-24-2x": [{ from: null, pricing: { flat: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3 } } }],
 
-  // MiniMax — official pay-as-you-go pricing. M3 / M3.1-Flash are parsed daily
+  // Grok 4.1 Fast (xAI) - official list price (delisted model, price retained
+  // for historical usage): $0.20 / $0.50 per 1M tokens, cached input $0.05.
+  // Published as two SKUs (reasoning and non-reasoning) that share the same rate.
+  "grok-4-1-fast-reasoning": [{ from: null, pricing: { flat: { input: 0.2, output: 0.5, cacheRead: 0.05, cacheWrite: 0 } } }],
+  "grok-4-1-fast-non-reasoning": [{ from: null, pricing: { flat: { input: 0.2, output: 0.5, cacheRead: 0.05, cacheWrite: 0 } } }],
+  // Ant Ling (inclusionAI) Ling 3.0 Flash - commercial API price published on
+  // ZenMux (https://zenmux.ai/inclusionai/ling-3.0-flash): $0.06 / $0.18 per
+  // 1M tokens, cached input $0.012. inclusionAI ships open weights; the hosted
+  // price is the regional cloud (Ant Ling / NovitaAI) rate.
+  "ling-3.0-flash": [{ from: null, pricing: { flat: { input: 0.06, output: 0.18, cacheRead: 0.012, cacheWrite: 0 } } }],
+  // PROVISIONAL - Arcee publishes no per-token price (docs only describe the
+  // 400B/13B-active architecture); the rate below is the best available hosted
+  // rate from OpenRouter pass-through ($0.15 / $0.45 per 1M,
+  // https://openrouter.ai/arcee-ai/trinity-large-preview). REPLACE with the
+  // official row the moment Arcee publishes a per-token price.
+  "trinity-large-preview": [{ from: null, pricing: { flat: { input: 0.15, output: 0.45, cacheRead: 0, cacheWrite: 0 } } }],
+  // PROVISIONAL - Tongyi DeepResearch 30B is open weights; Alibaba Model Studio
+  // prices the qwen-deep-research agent, not this SKU. The rate below is the
+  // best available hosted rate from OpenRouter ($0.09 / $0.45 per 1M, cache
+  // read $0.09, https://openrouter.ai/alibaba/tongyi-deepresearch-30b-a3b).
+  // REPLACE with an official row if Alibaba publishes one.
+  "tongyi-deepresearch-30b-a3b": [{ from: null, pricing: { flat: { input: 0.09, output: 0.45, cacheRead: 0.09, cacheWrite: 0 } } }],
+  // Beam (OpenCode Go + contributor) - hand-written hosted rate matching the
+  // OpenRouter provider price: $0.40 / $1.20 per 1M, cache read $0.04.
+  "beam-free": [{ from: null, pricing: { flat: { input: 0.4, output: 1.2, cacheRead: 0.04, cacheWrite: 0 } } }],
+  "beam-contributor": [{ from: null, pricing: { flat: { input: 0.4, output: 1.2, cacheRead: 0.04, cacheWrite: 0 } } }],
+  // Reflection Beam 1.0 501B (hosted providers) - OpenRouter pass-through rate
+  // ($0.40 / $1.20 per 1M, cache read $0.04):
+  // https://openrouter.ai/reflection/beam-1.0-501b-a23b. Reflection's own API is
+  // a free beta; the hosted provider rate is the only published per-token price.
+  "beam-1.0-501b-a23b": [{ from: null, pricing: { flat: { input: 0.4, output: 1.2, cacheRead: 0.04, cacheWrite: 0 } } }],
+  // Iceman Contributor (OpenCode Go) - free in exchange for training permission,
+  // so an all-zero table is the published price (mirrors big-pickle).
+  "iceman-contributor-free": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  // Crouton Alpha (revealed as Meta Muse Ember) - official Meta price:
+  // $0.10 / $0.50 per 1M, cached input $0.004 (up to 200K).
+  "crouton-alpha-free": [{ from: null, pricing: { flat: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0 } } }],
+  // Fledge Alpha (revealed as Thinking Machines Inkling 2 Small) - official
+  // Tinker/Together price: $0.30 / $1.00 per 1M, cached input $0.03.
+  "fledge-alpha-free": [{ from: null, pricing: { flat: { input: 0.3, output: 1, cacheRead: 0.03, cacheWrite: 0 } } }],
+  // Ant Ling Ling 3.0 Flash Sante - hosted price on ZenMux:
+  // $0.075 / $0.22 per 1M, cached input $0.015.
+  "ling-3.0-flash-sante": [{ from: null, pricing: { flat: { input: 0.075, output: 0.22, cacheRead: 0.015, cacheWrite: 0 } } }],
+  // Ant Ling Ling 3.0 Flash Fin - hosted price on ZenMux:
+  // $0.075 / $0.22 per 1M, cached input $0.015.
+  "ling-3.0-flash-fin": [{ from: null, pricing: { flat: { input: 0.075, output: 0.22, cacheRead: 0.015, cacheWrite: 0 } } }],
+  // MiniMax - official pay-as-you-go pricing. M3 / M3.1-Flash are parsed daily
   // by `minimax-official` (platform.minimax.io/docs/pricing/overview.md): M3 is
   // tiered by context length (<=512k permanently half price), cache write is not
   // published for either model so the parser writes 0. The two rows below are

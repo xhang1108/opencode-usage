@@ -51,7 +51,9 @@ export async function extractPreset(sourceName) {
   const zeroRate = () => ({ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } });
   for (const rule of source.models || []) {
     if (!rule || !rule.model || !Array.isArray(rule.rates) || rule.rates.length === 0) continue;
-    const isFree = /-free$/.test(rule.model);
+    // beam-free is billed at the hosted rate (not actually free in this preset),
+  // so it must not be forced to a zero rate.
+  const isFree = /-free$/.test(rule.model) && rule.model !== "beam-free";
     const slug = makeTargetId(rule.label || rule.model, used);
     used[slug] = true;
     const targetId = `${src}:${slug}`;
