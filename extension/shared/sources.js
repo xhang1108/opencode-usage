@@ -15,7 +15,15 @@ export function isSourceEnabled(source, vendorSettings) {
 }
 
 // The enabled sources, in registry order (unknown registry -> []).
+const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
 export function enabledSources(vendorSettings, registry) {
   const list = (registry && registry.vendors) || [];
-  return list.filter((v) => v && v.source && isSourceEnabled(v.source, vendorSettings)).map((v) => v.source);
+  return list
+    .filter((v) => v && v.source && isSourceEnabled(v.source, vendorSettings))
+    .sort((a, b) => {
+      const ia = PLATFORM_ORDER.indexOf(a.source);
+      const ib = PLATFORM_ORDER.indexOf(b.source);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || String(a.source || "").localeCompare(String(b.source || ""));
+    })
+    .map((v) => v.source);
 }
