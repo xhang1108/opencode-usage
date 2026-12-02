@@ -4,13 +4,22 @@
 import { toISODate } from "../core/time.js";
 import { isValidDate } from "../../shared/spend.js";
 
+const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
+
 export function platformOptions(vendors) {
   const seen = new Set();
-  const opts = [];
+  const bySource = new Map();
   for (const v of vendors || []) {
     if (!v || !v.source || seen.has(v.source)) continue;
     seen.add(v.source);
-    opts.push({ value: v.source, label: v.label || v.source });
+    bySource.set(v.source, { value: v.source, label: v.label || v.source });
+  }
+  const opts = [];
+  for (const key of PLATFORM_ORDER) {
+    if (bySource.has(key)) opts.push(bySource.get(key));
+  }
+  for (const [key, opt] of bySource) {
+    if (!PLATFORM_ORDER.includes(key)) opts.push(opt);
   }
   if (!seen.has("other")) opts.push({ value: "other", label: "Other" });
   return opts;
