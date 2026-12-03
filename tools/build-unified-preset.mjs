@@ -621,9 +621,22 @@ const stats = `groups=${groups.length} assign=${Object.keys(finalAssign).length}
 
 const hasDisagreements = disagreements.length > 0;
 
+// The top-level `version` field is a build stamp (ISO date). It changes every
+// day even when the preset content does not, so it must not participate in the
+// sync check - otherwise the daily model-watch run fails on a stale stamp.
+function stripBuildStamp(text) {
+  try {
+    const obj = JSON.parse(text);
+    if (obj && typeof obj === "object") delete obj.version;
+    return JSON.stringify(obj);
+  } catch {
+    return text;
+  }
+}
+
 if (process.argv.includes("--check")) {
   const current = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
-  if (current !== serialized) {
+  if (stripBuildStamp(current) !== stripBuildStamp(serialized)) {
     console.error("ERR: extension/shared/unified.preset.json is out of date — re-run the builder.");
     console.error(stats);
     process.exitCode = 1;
