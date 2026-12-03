@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-01T23:42:20.696Z",
+  "capturedAt": "2026-12-03T04:54:06.478Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -424,6 +424,10 @@
     {
       "id": "zai-org/GLM-5.3",
       "name": "GLM-5.3"
+    },
+    {
+      "id": "zai-org/GLM-5.4",
+      "name": "GLM-5.4"
     }
   ]
 }
