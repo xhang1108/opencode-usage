@@ -614,9 +614,25 @@ for (const [root, id] of rootToGroupId) {
   if (flags.length) mergeNotes.push({ id, flags, fps: fps.slice().sort() });
 }
 
-const preset = { version: new Date().toISOString().slice(0, 10), enabled: true, groups, assign: finalAssign };
+// Keep the build stamp (version date) stable when the preset content is
+// unchanged, so price-watch does not commit a date-only diff every day.
+const today = new Date().toISOString().slice(0, 10);
+let version = today;
+const presetPath = resolve(root, "extension/shared/unified.preset.json");
+if (existsSync(presetPath)) {
+  try {
+    const currentText = readFileSync(presetPath, "utf8");
+    const candidateText = JSON.stringify({ version: today, enabled: true, groups, assign: finalAssign }, null, 2) + "\n";
+    if (stripBuildStamp(currentText) === stripBuildStamp(candidateText)) {
+      const current = JSON.parse(currentText);
+      if (typeof current.version === "string" && current.version) version = current.version;
+    }
+  } catch {
+    // Fall back to today's stamp on any parse/read error.
+  }
+}
+const preset = { version, enabled: true, groups, assign: finalAssign };
 const serialized = JSON.stringify(preset, null, 2) + "\n";
-const outPath = resolve(root, "extension/shared/unified.preset.json");
 const stats = `groups=${groups.length} assign=${Object.keys(finalAssign).length} fingerprints=${parent.size}`;
 
 const hasDisagreements = disagreements.length > 0;
@@ -635,7 +651,7 @@ function stripBuildStamp(text) {
 }
 
 if (process.argv.includes("--check")) {
-  const current = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
+  const current = existsSync(presetPath) ? readFileSync(presetPath, "utf8") : "";
   if (stripBuildStamp(current) !== stripBuildStamp(serialized)) {
     console.error("ERR: extension/shared/unified.preset.json is out of date — re-run the builder.");
     console.error(stats);
@@ -649,7 +665,7 @@ if (process.argv.includes("--check")) {
   console.error("ERR: not writing extension/shared/unified.preset.json while rate-table disagreements exist.");
   console.error(stats);
 } else {
-  writeFileSync(outPath, serialized);
+  writeFileSync(presetPath, serialized);
   console.log("wrote extension/shared/unified.preset.json");
   console.log(stats);
 }
