@@ -1430,6 +1430,23 @@
       ]
     },
     {
+      "model": "qwen4-35b-a3b",
+      "label": "qwen4-35b-a3b",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.06,
+              "output": 0.36,
+              "cacheRead": 0.006,
+              "cacheWrite": 0.075
+            }
+          }
+        }
+      ]
+    },
+    {
       "model": "qwen4-max",
       "label": "qwen4-max",
       "rates": [

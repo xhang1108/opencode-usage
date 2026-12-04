@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-03",
+  "version": "2026-12-04",
   "enabled": true,
   "groups": [
     {
@@ -2706,6 +2706,22 @@
       ]
     },
     {
+      "id": "minimax-4-m",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.8,
+              "output": 3.1,
+              "cacheRead": 0.05,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "muse-1.2-spark",
       "rates": [
         {
@@ -3610,6 +3626,22 @@
       ]
     },
     {
+      "id": "qwen-4-35b-a3b",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.06,
+              "output": 0.36,
+              "cacheRead": 0.006,
+              "cacheWrite": 0.075
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "qwen-4-max",
       "rates": [
         {
@@ -4154,6 +4186,7 @@
     "qwen-official:qwen3.8-max": "qwen-3.8-max",
     "qwen-official:qwen3.8-max-0902": "qwen-3.8-max-0902",
     "qwen-official:qwen3.8-omni-flash": "qwen-3.8-flash-omni",
+    "qwen-official:qwen4-35b-a3b": "qwen-4-35b-a3b",
     "qwen-official:qwen4-max": "qwen-4-max",
     "qwen-official:qwq-plus": "qwq-plus",
     "tencent-official:hy3": "hy-3",
@@ -4164,6 +4197,7 @@
     "typesafe-official:jev-1.14.0": "jev-1.14",
     "minimax-official:MiniMax-M3": "minimax-3-m",
     "minimax-official:MiniMax-M3.1-Flash": "minimax-3.1-flash-m",
+    "minimax-official:MiniMax-M4": "minimax-4-m",
     "zai-official:glm-4-32b-0414-128k": "glm-4-32b-0414-128k",
     "zai-official:glm-4.5": "glm-4.5",
     "zai-official:glm-4.5-air": "glm-4.5-air",
@@ -4350,6 +4384,7 @@
     "fp:qwen:3.8:base:27b": "qwen-3.8-27b",
     "fp:qwen:3.8:base:max-0902": "qwen-3.8-max-0902",
     "fp:qwen:3.8:flash:omni": "qwen-3.8-flash-omni",
+    "fp:qwen:4:base:35b-a3b": "qwen-4-35b-a3b",
     "fp:qwen:4:max:": "qwen-4-max",
     "fp:qwq:0:plus:": "qwq-plus",
     "fp:hy:4:base:": "hy-4",
@@ -4357,6 +4392,7 @@
     "fp:jev:1.13:base:": "jev-1.13",
     "fp:jev:1.14:base:": "jev-1.14",
     "fp:minimax:3.1:flash:m": "minimax-3.1-flash-m",
+    "fp:minimax:4:base:m": "minimax-4-m",
     "fp:glm:4:base:32b-0414-128k": "glm-4-32b-0414-128k",
     "fp:glm:4.5:base:": "glm-4.5",
     "fp:glm:4.5:base:air": "glm-4.5-air",

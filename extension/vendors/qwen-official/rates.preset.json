@@ -75,6 +75,7 @@
     "qwen-official:qwen3.8-max": "qwen-official:qwen3.8-max",
     "qwen-official:qwen3.8-max-0902": "qwen-official:qwen3.8-max-0902",
     "qwen-official:qwen3.8-omni-flash": "qwen-official:qwen3.8-omni-flash",
+    "qwen-official:qwen4-35b-a3b": "qwen-official:qwen4-35b-a3b",
     "qwen-official:qwen4-max": "qwen-official:qwen4-max",
     "qwen-official:qwq-plus": "qwen-official:qwq-plus"
   },
@@ -1502,6 +1503,23 @@
               "output": 0.016,
               "cacheRead": 0.015,
               "cacheWrite": 0.1875
+            }
+          }
+        }
+      ]
+    },
+    "qwen-official:qwen4-35b-a3b": {
+      "label": "qwen4-35b-a3b",
+      "scope": "qwen-official",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.06,
+              "output": 0.36,
+              "cacheRead": 0.006,
+              "cacheWrite": 0.075
             }
           }
         }

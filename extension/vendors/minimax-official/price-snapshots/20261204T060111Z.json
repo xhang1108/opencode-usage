@@ -1,0 +1,32 @@
+{
+  "capturedAt": "2026-12-04T06:01:11.420Z",
+  "source": "minimax-official",
+  "models": {
+    "MiniMax-M4": {
+      "label": "MiniMax-M4",
+      "entry": {
+        "pricing": {
+          "flat": {
+            "input": 0.8,
+            "output": 3.1,
+            "cacheRead": 0.05,
+            "cacheWrite": 0
+          }
+        }
+      }
+    },
+    "MiniMax-M3.1-Flash": {
+      "label": "MiniMax-M3.1-Flash",
+      "entry": {
+        "pricing": {
+          "flat": {
+            "input": 0.15,
+            "output": 0.6,
+            "cacheRead": 0.015,
+            "cacheWrite": 0
+          }
+        }
+      }
+    }
+  }
+}

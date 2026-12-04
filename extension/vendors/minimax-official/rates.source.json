@@ -45,6 +45,23 @@
           }
         }
       ]
+    },
+    {
+      "model": "MiniMax-M4",
+      "label": "MiniMax-M4",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.8,
+              "output": 3.1,
+              "cacheRead": 0.05,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
     }
   ]
 }
