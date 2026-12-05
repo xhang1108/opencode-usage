@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-04T05:51:08.607Z",
+  "capturedAt": "2026-12-05T14:11:55.847Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -340,6 +340,10 @@
     {
       "id": "stealth/glyph-cluster:free",
       "name": "Glyph Cluster"
+    },
+    {
+      "id": "stealth/tinsel-alpha:free",
+      "name": "Tinsel Alpha"
     },
     {
       "id": "stepfun/Step-3.5-Flash",
