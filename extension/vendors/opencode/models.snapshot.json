@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-04T05:51:08.515Z",
+  "capturedAt": "2026-12-06T14:18:31.415Z",
   "models": [
     "beam-contributor",
     "claude-haiku-5-5",
@@ -37,6 +37,7 @@
     "qwen3.8-max",
     "qwen4-max",
     "step-5",
+    "subq-savant-1.4-free",
     "text-embedding-3-small"
   ]
 }
