@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-06T14:18:31.415Z",
+  "capturedAt": "2026-12-07T16:51:10.882Z",
   "models": [
     "beam-contributor",
     "claude-haiku-5-5",
@@ -15,10 +15,8 @@
     "gpt-6-luna",
     "gpt-6-luna-decision",
     "grok-4.7",
-    "hy3",
     "hy4",
     "hy4-flash",
-    "hy4-preview",
     "iceman-contributor-free",
     "jev-1.14",
     "kimi-k3",
