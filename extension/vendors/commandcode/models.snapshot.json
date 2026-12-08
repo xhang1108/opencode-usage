@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-05T14:11:55.847Z",
+  "capturedAt": "2026-12-08T16:32:51.009Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -336,6 +336,10 @@
     {
       "id": "sakana/fugu-ultra",
       "name": "Fugu Ultra"
+    },
+    {
+      "id": "stealth/crux-alpha:free",
+      "name": "Crux Alpha"
     },
     {
       "id": "stealth/glyph-cluster:free",
