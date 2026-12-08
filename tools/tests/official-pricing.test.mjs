@@ -12,17 +12,18 @@ import { parsePricingModels as parseTypesafe, snapshotFromPage as snapTypesafe }
 import { parsePricingModels as parseMinimax, snapshotFromPage as snapMinimax } from "../../extension/vendors/minimax-official/pricing-page.js";
 import { parsePricingModels as parseZai, snapshotFromPage as snapZai } from "../../extension/vendors/zai-official/pricing-page.js";
 import { parsePricingModels as parseLongcat, snapshotFromPage as snapLongcat } from "../../extension/vendors/longcat-official/pricing-page.js";
+import { parsePricingModels as parseSubq, snapshotFromPage as snapSubq } from "../../extension/vendors/subq-official/pricing-page.js";
 
 // ---------------------------------------------------------------------------
 // VENDORS wiring
 // ---------------------------------------------------------------------------
 
-test("nine official sources are wired with existing parser files", () => {
+test("ten official sources are wired with existing parser files", () => {
   assert.ok(
     VENDORS["deepseek-official"].url.endsWith("/quick_start/pricing/"),
     "deepseek-official url needs the trailing slash (the slash-less Docusaurus path serves the docs home page with no price table)",
   );
-  for (const source of ["google-official", "xai-official", "openai-official", "qwen-official", "tencent-official", "typesafe-official", "minimax-official", "zai-official", "longcat-official"]) {
+  for (const source of ["google-official", "xai-official", "openai-official", "qwen-official", "tencent-official", "typesafe-official", "minimax-official", "zai-official", "longcat-official", "subq-official"]) {
     const cfg = VENDORS[source];
     assert.ok(cfg, `${source} missing from VENDORS`);
     assert.match(cfg.url, /^https:\/\//);
@@ -922,4 +923,34 @@ test("parser-backed snapshots round-trip into valid presets", async () => {
     assert.equal(key, `${source}:${target}`, `${source}: modelMap missing ${id}`);
     assert.ok(preset.targets[key].rates.length >= 1, `${source}: no rates for ${id}`);
   }
+});
+const SUBQ_HTML = `<section>
+  <div class="sv-pricing__grid">
+    <div class="sv-price"><span class="sv-price__num">$0.10</span><span class="sv-price__label">Input tokens, per 1M</span></div>
+    <div class="sv-price"><span class="sv-price__num">$0.50</span><span class="sv-price__label">Output tokens, per 1M</span></div>
+    <div class="sv-price"><span class="sv-price__num">$0.01</span><span class="sv-price__label">Cached input tokens, per 1M</span></div>
+  </div>
+  <div class="sv-pricing__cta"></div>
+</section>`;
+
+test("subq parser reads Savant pricing from the official pricing grid", () => {
+  const models = parseSubq(SUBQ_HTML);
+  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, {
+    input: 0.1,
+    output: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: 0,
+  });
+});
+
+test("subq parser fails closed on missing grid or bad prices", () => {
+  assert.throws(() => parseSubq("<div>no pricing</div>"), /pricing grid not found/);
+  assert.throws(() => parseSubq(SUBQ_HTML.replace("$0.10", "$0")), /insane prices/);
+});
+
+test("subq snapshot carries source and capturedAt", () => {
+  const snap = snapSubq(SUBQ_HTML, "2026-12-08T00:00:00.000Z");
+  assert.equal(snap.source, "subq-official");
+  assert.equal(snap.capturedAt, "2026-12-08T00:00:00.000Z");
+  assert.ok(snap.models["subq-savant-1.4"]);
 });

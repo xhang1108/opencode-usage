@@ -118,6 +118,17 @@ export const VENDORS = {
     dir: "extension/vendors/longcat-official",
     parser: "extension/vendors/longcat-official/pricing-page.js",
   },
+  "subq-official": {
+    // Subquadratic's official Savant pricing card on the marketing page.
+    // Snap is published as Free and is handled as an override (see
+    // build-unified-preset.mjs); the parser covers the Savant list price only.
+    url: "https://subq.ai/",
+    dir: "extension/vendors/subq-official",
+    parser: "extension/vendors/subq-official/pricing-page.js",
+    aliasTo: {
+      "subq-savant-1.4": ["subq-savant-latest", "subq-preview", "subq-1p2-medium"],
+    },
+  },
 };
 
 export function snapshotFilename(capturedAt) {

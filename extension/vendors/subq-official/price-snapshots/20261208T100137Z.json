@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-12-08T10:01:37.444Z",
+  "source": "subq-official",
+  "models": {
+    "subq-savant-1.4": {
+      "label": "SubQ Savant 1.4",
+      "entry": {
+        "pricing": {
+          "flat": {
+            "input": 0.1,
+            "output": 0.5,
+            "cacheRead": 0.01,
+            "cacheWrite": 0
+          }
+        }
+      }
+    }
+  }
+}

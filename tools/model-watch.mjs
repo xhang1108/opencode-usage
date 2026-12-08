@@ -54,6 +54,14 @@ export const SOURCES = {
     shrink: "warn",
     names: true,
   },
+  "subq-official": {
+    label: "SubQ official",
+    // Subquadratic's public OpenAI-compatible model list (no auth required).
+    // Catalog rotates with releases; a count drop is treated as a real change.
+    url: "https://api.subq.ai/v1/models",
+    dir: "extension/vendors/subq-official",
+    shrink: "block",
+  },
 };
 
 // OpenAI-style list response -> sorted unique ids. Fail-closed: a malformed or

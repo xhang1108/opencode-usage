@@ -1,0 +1,22 @@
+{
+  "source": "subq-official",
+  "models": [
+    {
+      "model": "subq-savant-1.4",
+      "label": "SubQ Savant 1.4",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.1,
+              "output": 0.5,
+              "cacheRead": 0.01,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

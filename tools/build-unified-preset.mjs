@@ -43,6 +43,7 @@ const SOURCES = [
   "minimax-official",
   "zai-official",
   "longcat-official",
+  "subq-official",
 ];
 const FINGERPRINT_PREFIX = "fp:";
 
@@ -108,6 +109,7 @@ const PREFERRED_BY_SERIES = {
   minimax: "minimax-official",
   glm: "zai-official",
   longcat: "longcat-official",
+  subq: "subq-official",
 };
 function preferredSource(fp) {
   return PREFERRED_BY_SERIES[String(fp).split(":")[0]] || null;
@@ -152,6 +154,14 @@ const OVERRIDE_RATES = {
   // price at all and renders as unknown rather than free. This is the one place
   // a deliberately all-zero table is used as a price.
   "big-pickle": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  // SubQ Snap is published as Free on Subquadratic's docs (input/output/cached
+  // input all Free). The daily parser covers Savant only, so the Snap ids are
+  // pinned to an all-zero table here, mirroring big-pickle.
+  "subq-snap-1.1": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  "subq-snap-1.2": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  "subq-snap-1.3": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  "subq-snap-preview": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
+  "subq-snap-latest": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
   // StepFun Step 5 Preview — official list price from StepFun pricing page
   // (https://platform.stepfun.ai/docs/en/guides/pricing/details): $1.00 / $2.70
   // per 1M, cache read $0.10. OpenCode Go resells at the same rate. Cache write

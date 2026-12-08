@@ -1,0 +1,29 @@
+{
+  "presetVersion": 2,
+  "source": "subq-official",
+  "modelMap": {
+    "subq-official:subq-savant-1.4": "subq-official:subq-savant-1.4",
+    "subq-official:subq-savant-latest": "subq-official:subq-savant-1.4",
+    "subq-official:subq-preview": "subq-official:subq-savant-1.4",
+    "subq-official:subq-1p2-medium": "subq-official:subq-savant-1.4"
+  },
+  "targets": {
+    "subq-official:subq-savant-1.4": {
+      "label": "SubQ Savant 1.4",
+      "scope": "subq-official",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.1,
+              "output": 0.5,
+              "cacheRead": 0.01,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

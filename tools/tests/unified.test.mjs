@@ -137,7 +137,7 @@ test("an all-zero override prices as free, not as unknown", () => {
       const flat = r.pricing && r.pricing.flat;
       return flat && Object.values(flat).every((v) => v === 0);
     });
-  assert.deepEqual(preset.groups.filter((g) => allZero(g.rates)).map((g) => g.id), ["big-pickle", "iceman-contributor"]);
+  assert.deepEqual(preset.groups.filter((g) => allZero(g.rates)).map((g) => g.id), ["big-pickle", "iceman-contributor", "subq-1.1-snap", "subq-1.2-snap", "subq-1.3-snap", "subq-preview-snap", "subq-snap-latest"]);
 });
 
 // A "-free" listing must share its paid sibling's group, so the free variant is
