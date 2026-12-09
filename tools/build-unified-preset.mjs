@@ -291,9 +291,13 @@ const OVERRIDE_RATES = {
   // Iceman Contributor (OpenCode Go) - free in exchange for training permission,
   // so an all-zero table is the published price (mirrors big-pickle).
   "iceman-contributor-free": [{ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }],
-  // Crouton Alpha (revealed as Meta Muse Ember) - official Meta price:
-  // $0.10 / $0.50 per 1M, cached input $0.004 (up to 200K).
-  "crouton-alpha-free": [{ from: null, pricing: { flat: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0 } } }],
+  // Crouton Alpha (revealed as Meta Muse Ember 1.0) - official Meta price:
+  // up to 200K input tokens: $0.10 / $0.50 per 1M, cached input $0.004;
+  // over 200K: $0.30 / $1.50 per 1M, cached input $0.012.
+  "crouton-alpha-free": [{ from: null, pricing: { flat: { tier: { limit: 200000, low: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0 }, high: { input: 0.3, output: 1.5, cacheRead: 0.012, cacheWrite: 0 } } } } }],
+  // Muse Ember 1.0 official id (Meta Model API / commandcode meta/muse-ember).
+  "muse-ember": [{ from: null, pricing: { flat: { tier: { limit: 200000, low: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0 }, high: { input: 0.3, output: 1.5, cacheRead: 0.012, cacheWrite: 0 } } } } }],
+  "muse-ember-1.0": [{ from: null, pricing: { flat: { tier: { limit: 200000, low: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0 }, high: { input: 0.3, output: 1.5, cacheRead: 0.012, cacheWrite: 0 } } } } }],
   // Fledge Alpha (revealed as Thinking Machines Inkling 2 Small) - official
   // Tinker/Together price: $0.30 / $1.00 per 1M, cached input $0.03.
   "fledge-alpha-free": [{ from: null, pricing: { flat: { input: 0.3, output: 1, cacheRead: 0.03, cacheWrite: 0 } } }],
@@ -312,11 +316,16 @@ const OVERRIDE_RATES = {
   "minimax-2.5-m": [{ from: null, pricing: { flat: { input: 0.3, output: 1.2, cacheRead: 0.03, cacheWrite: 0.375 } } }],
   "minimax-2.7-m": [{ from: null, pricing: { flat: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0.375 } } }],
 
-  // Muse Spark — Meta AI official rates (https://dev.meta.ai/docs/pricing-rate-limits).
-  // Spark standard price (the group previously carried the contributor price);
-  // contributor is a cheaper tier of the same table.
+  // Muse — Meta AI official rates (https://dev.meta.ai/docs/pricing-rate-limits).
+  // Standard Spark price is shared by 1.1/1.2/1.3; contributor is a cheaper tier
+  // of the same table (1.2/1.3 only). Wonder and Ember 1.0 are separate models.
+  "muse-wonder-1.0": [{ from: null, pricing: { flat: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 } } }],
+  "muse-spark-1.1": [{ from: null, pricing: { flat: { input: 1.25, output: 4.25, cacheRead: 0.15, cacheWrite: 0 } } }],
   "muse-1.2-spark": [{ from: null, pricing: { flat: { input: 1.25, output: 4.25, cacheRead: 0.15, cacheWrite: 0 } } }],
+  "muse-spark-1.3": [{ from: null, pricing: { flat: { input: 1.25, output: 4.25, cacheRead: 0.15, cacheWrite: 0 } } }],
   "muse-1.2-spark-contributor": [{ from: null, pricing: { flat: { input: 0.1, output: 0.2, cacheRead: 0.002, cacheWrite: 0 } } }],
+  // Muse Ember 1.1 — paid rate only (free promo window is not recorded).
+  "muse-ember-1.1": [{ from: null, pricing: { flat: { input: 0.07, output: 0.35, cacheRead: 0.002, cacheWrite: 0 } } }],
 
   // LongCat — no longer hand-transcribed: `longcat-official` owns both published
   // price pages (longcat-2.5, longcat-2.0 in extension/vendors/longcat-official).

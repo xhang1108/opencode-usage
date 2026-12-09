@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-08",
+  "version": "2026-12-09",
   "enabled": true,
   "groups": [
     {
@@ -89,10 +89,21 @@
           "from": null,
           "pricing": {
             "flat": {
-              "input": 0.1,
-              "output": 0.5,
-              "cacheRead": 0.004,
-              "cacheWrite": 0
+              "tier": {
+                "limit": 200000,
+                "low": {
+                  "input": 0.1,
+                  "output": 0.5,
+                  "cacheRead": 0.004,
+                  "cacheWrite": 0
+                },
+                "high": {
+                  "input": 0.3,
+                  "output": 1.5,
+                  "cacheRead": 0.012,
+                  "cacheWrite": 0
+                }
+              }
             }
           }
         }
@@ -2722,6 +2733,81 @@
       ]
     },
     {
+      "id": "muse-1.0-ember",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 200000,
+                "low": {
+                  "input": 0.1,
+                  "output": 0.5,
+                  "cacheRead": 0.004,
+                  "cacheWrite": 0
+                },
+                "high": {
+                  "input": 0.3,
+                  "output": 1.5,
+                  "cacheRead": 0.012,
+                  "cacheWrite": 0
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "muse-1.0-wonder",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 4,
+              "output": 20,
+              "cacheRead": 0.2,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "muse-1.1-ember",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.07,
+              "output": 0.35,
+              "cacheRead": 0.002,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "muse-1.1-spark",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.25,
+              "output": 4.25,
+              "cacheRead": 0.15,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "muse-1.2-spark",
       "rates": [
         {
@@ -2748,6 +2834,49 @@
               "output": 0.2,
               "cacheRead": 0.002,
               "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "muse-1.3-spark",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.25,
+              "output": 4.25,
+              "cacheRead": 0.15,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "muse-ember",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 200000,
+                "low": {
+                  "input": 0.1,
+                  "output": 0.5,
+                  "cacheRead": 0.004,
+                  "cacheWrite": 0
+                },
+                "high": {
+                  "input": 0.3,
+                  "output": 1.5,
+                  "cacheRead": 0.012,
+                  "cacheWrite": 0
+                }
+              }
             }
           }
         }
@@ -4549,9 +4678,15 @@
     "fp:beam:1.0:base:501b-a23b": "beam-1.0-501b-a23b",
     "fp:iceman:0:base:contributor": "iceman-contributor",
     "fp:crouton:0:base:alpha": "crouton-alpha",
+    "fp:muse:0:base:ember": "muse-ember",
+    "fp:muse:1.0:base:ember": "muse-1.0-ember",
     "fp:fledge:0:base:alpha": "fledge-alpha",
     "fp:ling:3.0:base:flash-sante": "ling-3.0-flash-sante",
+    "fp:muse:1.0:base:wonder": "muse-1.0-wonder",
+    "fp:muse:1.1:base:spark": "muse-1.1-spark",
     "fp:muse:1.2:base:spark": "muse-1.2-spark",
+    "fp:muse:1.3:base:spark": "muse-1.3-spark",
+    "fp:muse:1.1:base:ember": "muse-1.1-ember",
     "fp:nemotron:3:base:ultra-550b-a55b": "nemotron-3-ultra"
   }
 }
