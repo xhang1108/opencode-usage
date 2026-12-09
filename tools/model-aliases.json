@@ -42,6 +42,12 @@
       "canonical": "grok-4-1-fast-reasoning",
       "evidence": "User: Grok 4.1 Fast corresponds to sherlock-dash/think-alpha",
       "note": "OpenRouter stealth labels sherlock-dash-alpha / sherlock-think-alpha are Grok 4.1 Fast non-reasoning / reasoning."
+    },
+    {
+      "match": ["crouton-alpha"],
+      "canonical": "muse-ember",
+      "evidence": "Meta Muse Ember 1.0 stealth reveal (crouton-alpha)",
+      "note": "Crouton Alpha resolves to Meta Muse Ember 1.0; priced by meta-official parser."
     }
   ]
 }

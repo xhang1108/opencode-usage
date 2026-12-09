@@ -13,6 +13,7 @@ import { parsePricingModels as parseMinimax, snapshotFromPage as snapMinimax } f
 import { parsePricingModels as parseZai, snapshotFromPage as snapZai } from "../../extension/vendors/zai-official/pricing-page.js";
 import { parsePricingModels as parseLongcat, snapshotFromPage as snapLongcat } from "../../extension/vendors/longcat-official/pricing-page.js";
 import { parsePricingModels as parseSubq, snapshotFromPage as snapSubq } from "../../extension/vendors/subq-official/pricing-page.js";
+import { parsePricingModels as parseMeta, snapshotFromPage as snapMeta } from "../../extension/vendors/meta-official/pricing-page.js";
 
 // ---------------------------------------------------------------------------
 // VENDORS wiring
@@ -23,7 +24,7 @@ test("ten official sources are wired with existing parser files", () => {
     VENDORS["deepseek-official"].url.endsWith("/quick_start/pricing/"),
     "deepseek-official url needs the trailing slash (the slash-less Docusaurus path serves the docs home page with no price table)",
   );
-  for (const source of ["google-official", "xai-official", "openai-official", "qwen-official", "tencent-official", "typesafe-official", "minimax-official", "zai-official", "longcat-official", "subq-official"]) {
+  for (const source of ["google-official", "xai-official", "openai-official", "qwen-official", "tencent-official", "typesafe-official", "minimax-official", "zai-official", "longcat-official", "subq-official", "meta-official"]) {
     const cfg = VENDORS[source];
     assert.ok(cfg, `${source} missing from VENDORS`);
     assert.match(cfg.url, /^https:\/\//);

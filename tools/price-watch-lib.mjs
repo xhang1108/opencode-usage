@@ -129,6 +129,13 @@ export const VENDORS = {
       "subq-savant-1.4": ["subq-savant-latest", "subq-preview", "subq-1p2-medium"],
     },
   },
+  "meta-official": {
+    // Meta Model API official pricing (markdown). Covers Muse Wonder, Muse Spark
+    // (standard + contributor) and Muse Ember (1.1 flat, 1.0 tiered).
+    url: "https://dev.meta.ai/docs/pricing-rate-limits.md",
+    dir: "extension/vendors/meta-official",
+    parser: "extension/vendors/meta-official/pricing-page.js",
+  },
 };
 
 export function snapshotFilename(capturedAt) {
