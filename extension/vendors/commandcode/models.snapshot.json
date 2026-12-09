@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-08T16:32:51.009Z",
+  "capturedAt": "2026-12-09T18:49:17.948Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -250,6 +250,14 @@
       "name": "Muse Ember"
     },
     {
+      "id": "meta/muse-ember-1.1",
+      "name": "Muse Ember 1.1"
+    },
+    {
+      "id": "meta/muse-ember-1.1:free",
+      "name": "Muse Ember 1.1"
+    },
+    {
       "id": "meta/muse-spark-1.1",
       "name": "Muse Spark 1.1"
     },
@@ -346,10 +354,6 @@
       "name": "Glyph Cluster"
     },
     {
-      "id": "stealth/tinsel-alpha:free",
-      "name": "Tinsel Alpha"
-    },
-    {
       "id": "stepfun/Step-3.5-Flash",
       "name": "Step 3.5 Flash"
     },
@@ -363,6 +367,10 @@
     },
     {
       "id": "subquadratic/subq-savant-1.4",
+      "name": "SubQ Savant 1.4"
+    },
+    {
+      "id": "subquadratic/subq-savant-1.4:free",
       "name": "SubQ Savant 1.4"
     },
     {
