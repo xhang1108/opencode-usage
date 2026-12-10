@@ -329,6 +329,26 @@ test("qwen parser: 2026-11 headers (Service Deployment Scope / Input unit price)
   assert.throws(() => parseQwen(global), /anchor model qwen3.5-plus missing/);
 });
 
+// 2026-12 live layout (Qwen-Audio-ASR-Message table): same single-header /
+// no-tier shape as QWEN_D_NOTIER, but prices render as "USD 0.93" instead of
+// "$0.93". The row must parse — not silently drop (that drop tripped the
+// price-watch shrink guard: 48 -> 47 models, CI red).
+const QWEN_USD = `<table>
+<tr><th>Model ID</th><th>Service Deployment Scope</th><th>Input unit price (per million tokens)</th><th>Output unit price (per million tokens)</th><th>Free quota</th></tr>
+<tr><td>qwen-audio-3.1-asr-flash-message</td><td>International</td><td>USD 0.93</td><td>USD 0.70</td><td>1 million tokens</td></tr>
+</table>`;
+
+test("qwen parser: USD-prefixed prices (not just $) parse like dollar prices", () => {
+  const models = parseQwen(QWEN_HTML + QWEN_USD);
+  assert.equal(Object.keys(models).length, 13);
+  assert.deepEqual(models["qwen-audio-3.1-asr-flash-message"].entry.pricing.flat, {
+    input: 0.93,
+    output: 0.7,
+    cacheRead: 0.093,
+    cacheWrite: 1.1625,
+  });
+});
+
 test("qwen parser: layout D single-header tables, one output column, 3-cell tiers", () => {
   const models = parseQwen(QWEN_HTML_D);
   // 12 + qwen3.8-max + qwen3.7-max + qwen3.6-max-preview + qwen3.8-flash +

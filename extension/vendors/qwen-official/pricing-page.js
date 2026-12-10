@@ -22,6 +22,10 @@
 //                column between scope and tier. Header matching is
 //                case-insensitive and the Pattern column is skipped when
 //                deriving the input column index.
+//   F. 2026-12   same D/no-tier shape but prices render as "USD 0.93" instead
+//                of "$0.93" (Qwen-Audio-ASR-Message table). The money matcher
+//                accepts both prefixes — a $ -only matcher silently dropped
+//                that row and tripped the price-watch shrink guard.
 // Column indexes are DERIVED from h0 (never hard-coded) and a row is only
 // accepted when the derived cells actually look like prices, so column drift
 // lands on the count/anchor assertions instead of silently writing a
@@ -64,17 +68,23 @@ function textOf(cell) {
     .trim();
 }
 
+// Money renders as "$0.93" on most tables and "USD 0.93" on the 2026-12
+// ASR-Message table — both are the same USD value, so one matcher serves
+// price(), looksMoney and the rows[1] money check. "USD" must be followed by
+// a digit, so header text like "(USD/million tokens)" never matches.
+const MONEY_RE = /(?:\$\s*|USD\s*)([0-9.]+)/i;
+
 function price(cell) {
-  const m = /\$\s*([0-9.]+)/.exec(String(cell || ""));
+  const m = MONEY_RE.exec(String(cell || ""));
   return m ? Number(m[1]) : 0;
 }
 
-// price cell shaped like "$0.4" or "List price $0.4 (Limited-time 20% off)".
+// price cell shaped like "$0.4", "USD 0.4" or "List price $0.4 (Limited-time 20% off)".
 // Live quirks: some rows render an EMPTY output cell (<ul><li></li></ul>)
 // instead of "-", and the tier column may read "No tiered pricing" — both are
 // legitimate "no value" shapes. A shifted column still fails validation
 // because the quota text ("1 million tokens") is neither money, dash, nor empty.
-const looksMoney = (cell) => /\$\s*\d/.test(textOf(cell));
+const looksMoney = (cell) => MONEY_RE.test(textOf(cell));
 const looksDash = (cell) => /^\s*-\s*$/.test(textOf(cell));
 const looksLeg = (cell) => textOf(cell) === "" || looksDash(cell) || looksMoney(cell);
 
@@ -167,11 +177,11 @@ export function parsePricingModels(html) {
     if (!/Model ID/i.test(h0) || !/Input (?:unit )?price/i.test(h0) || !/Deployment scope/i.test(h0)) continue;
     // A–C: rows[1] is the second header ("Non-Thinking mode | Thinking mode",
     // never money) and data starts at 2 with TWO output columns. D (max/flash):
-    // rows[1] is already a data row (it carries $) and there is ONE output
+    // rows[1] is already a data row (it carries money, $ or USD) and there is ONE output
     // column. Money decides, so a data row whose Mode cell reads "Non-Thinking
     // mode only" can never masquerade as the header. Anything else is an
     // unknown layout — skip it (count/anchor catch real loss).
-    const h1Money = /\$\s*\d/.test(h1);
+    const h1Money = MONEY_RE.test(h1);
     const dual = !h1Money && /Non-Thinking mode/i.test(h1) && /Thinking mode/i.test(h1);
     if (!dual && !h1Money) continue;
     if (dual && rows.length < 3) continue;
