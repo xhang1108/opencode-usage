@@ -1,97 +1,156 @@
 // extension/vendors/xai-official/pricing-page.js
-// Parse xAI's official pricing table (docs.x.ai/docs/pricing). Pure (P9).
+// Parse xAI's official pricing (markdown export of the pricing page:
+// https://docs.x.ai/developers/pricing.md). Pure (P9).
 //
-// Layout: one table with header "Model | Context | Short context | Long
-// context" over Input/Cached/Output pairs (8 data cells). Each model cell
-// carries the long-context footnote "Long context ≥ 200k tokens" — that
-// threshold becomes the tier limit. USD per 1M tokens — no FX needed.
+// The source is the page's "Copy for LLM" markdown, NOT the HTML page: the
+// HTML text table hides legacy models behind a "Show hidden models" toggle
+// and its server-rendered rows dropped 7 -> 4 in 2026-12 (the whole
+// grok-4.20 family), which tripped the MIN_MODELS fail-closed check. The
+// markdown export still lists every priced model.
+//
+// Layout: one markdown table "Model | Context | Input | Cached | Output"
+// (USD per 1M tokens). Tiered models appear as a row pair
+// "grok-4.7 (< 200k prompt tokens)" + "grok-4.7 (≥ 200k prompt tokens)" —
+// the ≥ threshold becomes the tier limit (requests at/above it bill the
+// high rate for all tokens). A lone row with no qualifier is flat.
 // xAI prices cached reads only (no cache-write price) -> cacheWrite: 0.
 
 export const XAI_SOURCE = "xai-official";
 
-const MIN_MODELS = 5; // page listed 8 grok text models at time of writing
+const MIN_MODELS = 5; // markdown listed 7 grok text models at time of writing
 const ANCHOR = "grok-4.7";
 
-function textOf(cell) {
-  return String(cell)
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&ge(?:q)?;/g, "≥") // raw page may entity-encode the footnote
-    .replace(/&#8805;/g, "≥")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+// "$2.00" on the live page; "USD 2.00" accepted for the same reason as the
+// Qwen parser (a $-only matcher silently drops rows when rendering changes).
+const MONEY_RE = /(?:\$\s*|USD\s*)([0-9.]+)/i;
 
 function money(cell) {
-  const m = /\$\s*([0-9.]+)/.exec(String(cell || ""));
+  const m = MONEY_RE.exec(String(cell || ""));
   return m ? Number(m[1]) : 0;
 }
 
-function rowsOf(table) {
-  return String(table)
-    .split(/<tr[^>]*>/i)
-    .slice(1)
-    .map((chunk) => {
-      const end = chunk.search(/<\/tr>/i);
-      const body = end === -1 ? chunk : chunk.slice(0, end);
-      return [...body.matchAll(/<(t[dh])[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2]);
-    });
-}
-
-// "grok-4.7 Long context ≥ 200k tokens" -> "grok-4.7"
-function modelId(raw) {
-  return String(raw)
-    .replace(/\s*Long context\s+[≥>].*$/i, "")
+const unescape = (s) =>
+  String(s)
+    .replace(/\\([<>])/g, "$1")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&ge;/g, "≥")
+    .replace(/&le;/g, "≤")
+    .replace(/\s+/g, " ")
     .trim();
+
+// "200k" / "1M" -> token count.
+function tokenCount(num, unit) {
+  return Number(num) * (/m/i.test(unit) ? 1e6 : 1e3);
 }
 
-// "… ≥ 200k tokens" -> 200000 ; returns null when no threshold is stated.
-function tierLimit(raw) {
-  const m = /[≥>]\s*([0-9.]+)\s*([km])/i.exec(String(raw));
+// "grok-4.7 (< 200k prompt tokens)" -> { id, kind: "low", bound: 200000 }
+// "grok-4.7 (≥ 200k prompt tokens)" -> { id, kind: "high", bound: 200000 }
+// "grok-build-0.1"                  -> { id, kind: "flat", bound: null }
+function parseModelCell(raw) {
+  const m = /^([A-Za-z0-9][\w.-]*)\s*(?:\(([^)]*)\))?\s*$/.exec(unescape(raw));
   if (!m) return null;
-  return Number(m[1]) * (/m/i.test(m[2]) ? 1e6 : 1e3);
+  const [, id, qualifier] = m;
+  if (qualifier == null) return { id, kind: "flat", bound: null };
+  const q = qualifier.trim();
+  const low = /^<\s*([0-9.]+)\s*([km])/i.exec(q);
+  if (low) return { id, kind: "low", bound: tokenCount(low[1], low[2]) };
+  const high = /^(?:≥|>=|>)\s*([0-9.]+)\s*([km])/i.exec(q);
+  if (high) return { id, kind: "high", bound: tokenCount(high[1], high[2]) };
+  if (/^(?:≥|>=|>)/.test(q)) return { id, kind: "high", bound: null }; // threshold missing — caller fails closed
+  return { id, kind: "unknown", bound: null, qualifier: q };
 }
 
-// html -> { "<id>": { label, entry } }
-export function parsePricingModels(html) {
-  const tables = [...String(html).matchAll(/<table[\s\S]*?<\/table>/gi)].map((m) => m[0]);
-  const table = tables.find((t) => /Short context/i.test(t) && /Long context/i.test(t) && /grok-/i.test(t));
-  if (!table) throw new Error("xAI pricing: short/long context table not found");
+// "| a | b |" -> ["a", "b"]; null for non-table lines.
+function tableCells(line) {
+  const t = String(line).trim();
+  if (!t.startsWith("|")) return null;
+  return t.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
 
-  const out = {};
-  for (const rawCells of rowsOf(table)) {
-    const cells = rawCells.map(textOf);
-    if (cells.length < 5) continue;
-    const joined = cells.join(" ");
-    if (!/\$/.test(joined)) continue; // header rows carry no prices
+// markdown -> { "<id>": { label, entry } }
+export function parsePricingModels(markdown) {
+  const lines = String(markdown).split(/\r?\n/);
+  // Find the text-pricing table by its header row and derive column indexes
+  // from it (never hard-coded), then read that table's rows only.
+  let headerIdx = -1;
+  let cols = null;
+  for (let i = 0; i < lines.length; i++) {
+    const cells = tableCells(lines[i]);
+    if (!cells) continue;
+    const find = (re) => cells.findIndex((c) => re.test(c));
+    const model = find(/^model$/i);
+    const input = find(/^input\b/i);
+    const cached = find(/cached/i);
+    const output = find(/^output\b/i);
+    if (model >= 0 && input >= 0 && cached >= 0 && output >= 0) {
+      headerIdx = i;
+      cols = { model, input, cached, output };
+      break;
+    }
+  }
+  if (headerIdx < 0) throw new Error("xAI pricing: markdown pricing table not found");
 
-    const id = modelId(cells[0]);
-    if (!/^grok-/i.test(id)) {
+  const byId = new Map();
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const cells = tableCells(lines[i]);
+    if (!cells) break; // end of the table block
+    if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // separator row
+    const parsed = parseModelCell(cells[cols.model] || "");
+    if (!parsed) continue;
+    const leg = {
+      input: money(cells[cols.input]),
+      output: money(cells[cols.output]),
+      cacheRead: money(cells[cols.cached]),
+      cacheWrite: 0,
+    };
+    if (!/^grok-/i.test(parsed.id)) {
       // Priced row that is not a grok text model, or an unrecognised layout.
-      // Guessing column positions here risks silently wrong prices.
+      // Guessing here risks silently wrong prices.
       throw new Error(`xAI pricing: unexpected priced row ${JSON.stringify(cells.slice(0, 2))}`);
     }
-
-    let entry;
-    if (cells.length >= 8) {
-      const low = { input: money(cells[2]), output: money(cells[4]), cacheRead: money(cells[3]), cacheWrite: 0 };
-      const high = { input: money(cells[5]), output: money(cells[7]), cacheRead: money(cells[6]), cacheWrite: 0 };
-      const same = low.input === high.input && low.output === high.output && low.cacheRead === high.cacheRead;
-      if (same) {
-        entry = { pricing: { flat: low } };
-      } else {
-        const limit = tierLimit(cells[0]);
-        if (!limit) throw new Error(`xAI pricing: no long-context threshold on ${id}`);
-        entry = { pricing: { flat: { tier: { limit, low, high } } } };
-      }
-    } else if (cells.length === 5) {
-      entry = { pricing: { flat: { input: money(cells[2]), output: money(cells[4]), cacheRead: money(cells[3]), cacheWrite: 0 } } };
-    } else {
-      throw new Error(`xAI pricing: unexpected cell count ${cells.length} for ${id}`);
+    if (parsed.kind === "unknown") {
+      throw new Error(`xAI pricing: unrecognised row qualifier for ${parsed.id}: ${JSON.stringify(parsed.qualifier)}`);
     }
-    out[id] = { label: id, entry };
+    if (leg.input <= 0 && leg.output <= 0) continue; // unpriced row — not a price row
+    let slot = byId.get(parsed.id);
+    if (!slot) byId.set(parsed.id, (slot = {}));
+    if (parsed.kind === "flat") {
+      if (slot.flat || slot.low || slot.high) throw new Error(`xAI pricing: duplicate row for ${parsed.id}`);
+      slot.flat = leg;
+    } else if (parsed.kind === "low") {
+      if (slot.low || slot.flat) throw new Error(`xAI pricing: duplicate short-context row for ${parsed.id}`);
+      slot.low = { ...leg, bound: parsed.bound };
+    } else {
+      if (!slot.low) throw new Error(`xAI pricing: long-context row for ${parsed.id} without its short-context row`);
+      if (slot.high) throw new Error(`xAI pricing: duplicate long-context row for ${parsed.id}`);
+      if (!parsed.bound) throw new Error(`xAI pricing: no long-context threshold on ${parsed.id}`);
+      if (slot.low.bound && slot.low.bound !== parsed.bound) {
+        throw new Error(`xAI pricing: tier threshold mismatch on ${parsed.id} (< ${slot.low.bound} vs ≥ ${parsed.bound})`);
+      }
+      slot.high = { leg, limit: parsed.bound };
+    }
+  }
+
+  const out = {};
+  for (const [id, slot] of byId) {
+    if (slot.flat) {
+      out[id] = { label: id, entry: { pricing: { flat: slot.flat } } };
+    } else if (slot.low && slot.high) {
+      const { bound, ...low } = slot.low;
+      const same =
+        low.input === slot.high.leg.input && low.output === slot.high.leg.output && low.cacheRead === slot.high.leg.cacheRead;
+      out[id] = {
+        label: id,
+        entry: {
+          pricing: {
+            flat: same ? low : { tier: { limit: slot.high.limit, low, high: slot.high.leg } },
+          },
+        },
+      };
+    } else if (slot.low) {
+      throw new Error(`xAI pricing: short-context row for ${id} without its long-context row`);
+    }
   }
 
   // Fail closed: empty parse / missing anchor / few rows => layout drift.
@@ -111,6 +170,6 @@ export function parsePricingModels(html) {
   return out;
 }
 
-export function snapshotFromPage(html, capturedAt, { source = XAI_SOURCE } = {}) {
-  return { capturedAt: capturedAt || new Date().toISOString(), source, models: parsePricingModels(html) };
+export function snapshotFromPage(markdown, capturedAt, { source = XAI_SOURCE } = {}) {
+  return { capturedAt: capturedAt || new Date().toISOString(), source, models: parsePricingModels(markdown) };
 }

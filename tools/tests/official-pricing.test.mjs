@@ -130,25 +130,35 @@ test("openai snapshot carries source and capturedAt", () => {
 });
 
 // ---------------------------------------------------------------------------
-// xAI — short/long context table (footnote encodes the tier threshold)
+// xAI — markdown export (/developers/pricing.md), paired <200k / ≥200k rows.
+// The HTML page hides legacy models behind a "Show hidden models" toggle
+// (2026-12: server-rendered table dropped 7 -> 4 rows incl. the whole
+// grok-4.20 family, tripping MIN_MODELS), while the official markdown export
+// still lists every model — so the markdown is the source now.
 // ---------------------------------------------------------------------------
 
-const XAI_HTML = `<table>
-<tr><th>Model</th><th>Context</th><th>Short context</th><th>Long context</th></tr>
-<tr><th>Input</th><th>Cached</th><th>Output</th><th>Input</th><th>Cached</th><th>Output</th></tr>
-<tr><td>grok-4.7<br>Long context &ge; 200k tokens</td><td>500k</td><td>$2.00</td><td>$0.50</td><td>$6.00</td><td>$4.00</td><td>$1.00</td><td>$12.00</td></tr>
-<tr><td>grok-4.6<br>Long context &ge; 200k tokens</td><td>256k</td><td>$2.00</td><td>$0.50</td><td>$6.00</td><td>$4.00</td><td>$1.00</td><td>$12.00</td></tr>
-<tr><td>grok-4.3<br>Long context &ge; 200k tokens</td><td>256k</td><td>$1.25</td><td>$0.20</td><td>$2.50</td><td>$2.50</td><td>$0.40</td><td>$5.00</td></tr>
-<tr><td>grok-build-0.1<br>Long context &ge; 200k tokens</td><td>256k</td><td>$1.00</td><td>$0.20</td><td>$2.00</td><td>$2.00</td><td>$0.40</td><td>$4.00</td></tr>
-<tr><td>grok-4.5<br>Long context &ge; 200k tokens</td><td>256k</td><td>$2.00</td><td>$0.30</td><td>$6.00</td><td>$4.00</td><td>$0.60</td><td>$12.00</td></tr>
-<tr><td>grok-4.20-multi-agent<br>Long context &ge; 200k tokens</td><td>1M</td><td>$1.00</td><td>$0.25</td><td>$5.00</td><td>$2.00</td><td>$0.50</td><td>$10.00</td></tr>
-<tr><td>grok-4.20-reasoning<br>Long context &ge; 200k tokens</td><td>1M</td><td>$1.00</td><td>$0.25</td><td>$5.00</td><td>$2.00</td><td>$0.50</td><td>$10.00</td></tr>
-<tr><td>grok-4.20-non-reasoning<br>Long context &ge; 200k tokens</td><td>1M</td><td>$1.00</td><td>$0.25</td><td>$5.00</td><td>$2.00</td><td>$0.50</td><td>$10.00</td></tr>
-</table>`;
+const XAI_MD = `# Pricing
 
-test("xai parser builds 200k-tier entries from the footnote threshold", () => {
-  const models = parseXai(XAI_HTML);
-  assert.equal(Object.keys(models).length, 8);
+All prices are in USD.
+
+| Model | Context | Input / 1M tokens | Cached input / 1M tokens | Output / 1M tokens |
+| --- | --- | --- | --- | --- |
+| grok-4.7 (< 200k prompt tokens) | 500k | $2.00 | $0.50 | $6.00 |
+| grok-4.7 (≥ 200k prompt tokens) | 500k | $4.00 | $1.00 | $12.00 |
+| grok-4.6 (< 200k prompt tokens) | 500k | $2.00 | $0.50 | $6.00 |
+| grok-4.6 (≥ 200k prompt tokens) | 500k | $4.00 | $1.00 | $12.00 |
+| grok-4.3 (< 200k prompt tokens) | 1M | $1.25 | $0.20 | $2.50 |
+| grok-4.3 (≥ 200k prompt tokens) | 1M | $2.50 | $0.40 | $5.00 |
+| grok-4.5 (< 200k prompt tokens) | 500k | $2.00 | $0.30 | $6.00 |
+| grok-4.5 (≥ 200k prompt tokens) | 500k | $4.00 | $0.60 | $12.00 |
+| grok-4.20-0309-reasoning (< 200k prompt tokens) | 1M | $1.25 | $0.20 | $2.50 |
+| grok-4.20-0309-reasoning (≥ 200k prompt tokens) | 1M | $2.50 | $0.40 | $5.00 |
+| grok-build-0.1 | 256k | $1.00 | $0.20 | $2.00 |
+`;
+
+test("xai parser builds 200k-tier entries from paired markdown rows", () => {
+  const models = parseXai(XAI_MD);
+  assert.equal(Object.keys(models).length, 6);
   assert.ok(models["grok-4.7"]);
   assert.deepEqual(models["grok-4.7"].entry.pricing.flat.tier, {
     limit: 200000,
@@ -160,25 +170,37 @@ test("xai parser builds 200k-tier entries from the footnote threshold", () => {
     low: { input: 1.25, output: 2.5, cacheRead: 0.2, cacheWrite: 0 },
     high: { input: 2.5, output: 5, cacheRead: 0.4, cacheWrite: 0 },
   });
+  // hidden on the HTML page behind "Show hidden models", listed in markdown
+  assert.deepEqual(models["grok-4.20-0309-reasoning"].entry.pricing.flat.tier, {
+    limit: 200000,
+    low: { input: 1.25, output: 2.5, cacheRead: 0.2, cacheWrite: 0 },
+    high: { input: 2.5, output: 5, cacheRead: 0.4, cacheWrite: 0 },
+  });
+  // single-row model (no long-context pair) -> flat entry
+  assert.deepEqual(models["grok-build-0.1"].entry.pricing.flat, { input: 1, output: 2, cacheRead: 0.2, cacheWrite: 0 });
 });
 
-test("xai parser: flat when short==long, fails closed on missing anchor/threshold", () => {
-  // collapse grok-4.7's long column onto its short column -> flat entry
-  const flatRow = XAI_HTML.replace(
-    "<td>$4.00</td><td>$1.00</td><td>$12.00</td></tr>\n<tr><td>grok-4.6",
-    "<td>$2.00</td><td>$0.50</td><td>$6.00</td></tr>\n<tr><td>grok-4.6",
+test("xai parser: flat when low==high, fails closed on missing anchor/threshold/pairing", () => {
+  // collapse grok-4.7's high row onto its low row -> flat entry
+  const flatRow = XAI_MD.replace(
+    "grok-4.7 (≥ 200k prompt tokens) | 500k | $4.00 | $1.00 | $12.00 |",
+    "grok-4.7 (≥ 200k prompt tokens) | 500k | $2.00 | $0.50 | $6.00 |",
   );
+  assert.notEqual(flatRow, XAI_MD, "fixture replacement must have matched");
   const models = parseXai(flatRow);
   assert.deepEqual(models["grok-4.7"].entry.pricing.flat, { input: 2, output: 6, cacheRead: 0.5, cacheWrite: 0 });
 
-  assert.throws(() => parseXai(XAI_HTML.replace("grok-4.7", "grok-9")), /anchor model grok-4.7 missing/);
-  const noThreshold = XAI_HTML.replace(/Long context &ge; 200k tokens/g, "");
+  assert.throws(() => parseXai(XAI_MD.replaceAll("grok-4.7", "grok-9")), /anchor model grok-4.7 missing/);
+  const noThreshold = XAI_MD.replaceAll("≥ 200k", "≥ tokens");
   assert.throws(() => parseXai(noThreshold), /no long-context threshold/);
-  assert.throws(() => parseXai("<html><body>moved</body></html>"), /table not found/);
+  const unpaired = XAI_MD.replace("| grok-4.6 (< 200k prompt tokens) | 500k | $2.00 | $0.50 | $6.00 |\n", "");
+  assert.notEqual(unpaired, XAI_MD, "fixture replacement must have matched");
+  assert.throws(() => parseXai(unpaired), /without its short-context row/);
+  assert.throws(() => parseXai("# moved\n"), /table not found/);
 });
 
 test("xai snapshot carries source and capturedAt", () => {
-  const snap = snapXai(XAI_HTML, "2026-09-24T05:17:00.000Z");
+  const snap = snapXai(XAI_MD, "2026-09-24T05:17:00.000Z");
   assert.equal(snap.source, "xai-official");
   assert.equal(snap.capturedAt, "2026-09-24T05:17:00.000Z");
 });
@@ -929,7 +951,7 @@ test("parser-backed snapshots round-trip into valid presets", async () => {
   const { versionsFromSnapshots, presetFromVersions } = await import("../../extension/shared/price-history.js");
   const cases = [
     ["openai-official", snapOpenAI(OPENAI_MD, "2026-09-24T05:17:00.000Z"), "gpt-6-luna"],
-    ["xai-official", snapXai(XAI_HTML, "2026-09-24T05:17:00.000Z"), "grok-4.7"],
+    ["xai-official", snapXai(XAI_MD, "2026-09-24T05:17:00.000Z"), "grok-4.7"],
     ["qwen-official", snapQwen(QWEN_HTML, "2026-09-24T05:17:00.000Z"), "qwen3.5-plus"],
     ["tencent-official", snapTencent(TENCENT_ROWS, "2026-09-24T05:17:00.000Z"), "hy3"],
     ["typesafe-official", snapTypesafe(TYPESAFE_MD, "2026-09-24T05:17:00.000Z"), "jev-1.14.0"],

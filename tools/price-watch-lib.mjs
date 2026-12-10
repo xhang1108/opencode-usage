@@ -54,7 +54,10 @@ export const VENDORS = {
   // Official (non-resale) USD price sources. Price-only vendors: no vendor.json,
   // so build-manifest skips them — snapshots feed the daily price history only.
   "xai-official": {
-    url: "https://docs.x.ai/docs/pricing",
+    // Markdown export, not the HTML page: the HTML table hides legacy models
+    // behind a "Show hidden models" toggle (server rows dropped 7 -> 4 in
+    // 2026-12), while the markdown still lists every priced model.
+    url: "https://docs.x.ai/developers/pricing.md",
     dir: "extension/vendors/xai-official",
     parser: "extension/vendors/xai-official/pricing-page.js",
   },
