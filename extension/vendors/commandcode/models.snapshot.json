@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-09T18:49:17.948Z",
+  "capturedAt": "2026-12-11T21:52:03.686Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -232,6 +232,10 @@
     {
       "id": "gpt-6.2-sol",
       "name": "GPT-6.2 Sol"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "name": "GPT-6.3 Astra"
     },
     {
       "id": "inclusionai/ling-3.1-flash",
