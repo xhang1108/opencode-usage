@@ -62,6 +62,23 @@
           }
         }
       ]
+    },
+    {
+      "model": "MiniMax-M4-Highspeed",
+      "label": "MiniMax-M4-Highspeed",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.6,
+              "output": 6.2,
+              "cacheRead": 0.1,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
     }
   ]
 }

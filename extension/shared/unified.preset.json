@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-09",
+  "version": "2026-12-14",
   "enabled": true,
   "groups": [
     {
@@ -2706,6 +2706,22 @@
       ]
     },
     {
+      "id": "minimax-4-m-highspeed",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.6,
+              "output": 6.2,
+              "cacheRead": 0.1,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "muse-1.0-ember",
       "rates": [
         {
@@ -4396,6 +4412,7 @@
     "minimax-official:MiniMax-M3": "minimax-3-m",
     "minimax-official:MiniMax-M3.1-Flash": "minimax-3.1-flash-m",
     "minimax-official:MiniMax-M4": "minimax-4-m",
+    "minimax-official:MiniMax-M4-Highspeed": "minimax-4-m-highspeed",
     "zai-official:glm-4-32b-0414-128k": "glm-4-32b-0414-128k",
     "zai-official:glm-4.5": "glm-4.5",
     "zai-official:glm-4.5-air": "glm-4.5-air",
@@ -4605,6 +4622,7 @@
     "fp:jev:1.14:base:": "jev-1.14",
     "fp:minimax:3.1:flash:m": "minimax-3.1-flash-m",
     "fp:minimax:4:base:m": "minimax-4-m",
+    "fp:minimax:4:base:m-highspeed": "minimax-4-m-highspeed",
     "fp:glm:4:base:32b-0414-128k": "glm-4-32b-0414-128k",
     "fp:glm:4.5:base:": "glm-4.5",
     "fp:glm:4.5:base:air": "glm-4.5-air",

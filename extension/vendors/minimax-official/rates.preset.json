@@ -4,7 +4,8 @@
   "modelMap": {
     "minimax-official:MiniMax-M3": "minimax-official:minimax-m3",
     "minimax-official:MiniMax-M3.1-Flash": "minimax-official:minimax-m3.1-flash",
-    "minimax-official:MiniMax-M4": "minimax-official:minimax-m4"
+    "minimax-official:MiniMax-M4": "minimax-official:minimax-m4",
+    "minimax-official:MiniMax-M4-Highspeed": "minimax-official:minimax-m4-highspeed"
   },
   "targets": {
     "minimax-official:minimax-m3": {
@@ -63,6 +64,23 @@
               "input": 0.8,
               "output": 3.1,
               "cacheRead": 0.05,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    "minimax-official:minimax-m4-highspeed": {
+      "label": "MiniMax-M4-Highspeed",
+      "scope": "minimax-official",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 1.6,
+              "output": 6.2,
+              "cacheRead": 0.1,
               "cacheWrite": 0
             }
           }
