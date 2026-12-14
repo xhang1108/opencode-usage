@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-13T19:50:41.676Z",
+  "capturedAt": "2026-12-14T22:18:35.298Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -371,6 +371,10 @@
     },
     {
       "id": "subquadratic/subq-savant-1.4",
+      "name": "SubQ Savant 1.4"
+    },
+    {
+      "id": "subquadratic/subq-savant-1.4:free",
       "name": "SubQ Savant 1.4"
     },
     {
