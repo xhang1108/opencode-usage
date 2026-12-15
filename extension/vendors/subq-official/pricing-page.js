@@ -12,7 +12,6 @@
 export const SUBQ_SOURCE = "subq-official";
 
 const ANCHOR = "subq-savant-1.4";
-const MIN_MODELS = 1;
 
 function money(raw) {
   const m = /\$\s*([0-9.]+)/.exec(String(raw || ""));
@@ -65,11 +64,8 @@ export function parsePricingModels(html) {
   const out = {};
   out[ANCHOR] = { label: "SubQ Savant 1.4", entry };
 
-  const count = Object.keys(out).length;
-  if (count === 0) throw new Error("SubQ pricing: no model rows parsed");
-  if (!out[ANCHOR]) throw new Error(`SubQ pricing: anchor model ${ANCHOR} missing`);
-  if (count < MIN_MODELS) throw new Error(`SubQ pricing: only ${count} models (<${MIN_MODELS}) — layout drift?`);
-
+  // The single anchored model above is the whole snapshot by construction;
+  // the finite/insane price checks already failed closed on a broken parse.
   return out;
 }
 

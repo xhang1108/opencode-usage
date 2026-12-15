@@ -70,8 +70,3 @@ export function presetFromVersions(state, { source } = {}) {
   }
   return { presetVersion: 2, source: src, modelMap, targets };
 }
-
-// Snapshot helper: build the snapshot entry wrapper from a rate entry.
-export function snapModel(label, entry, extra = {}) {
-  return { label, entry, ...extra };
-}

@@ -166,7 +166,11 @@
         let costJson = null;
         try {
           costJson = await fetchEndpoint(API_COST, start, start + DAY);
-        } catch (e) {}
+        } catch (e) {
+          // MEC-E11: token rows still import (audit cost only), but the gap
+          // must be visible instead of indistinguishable from "no cost data".
+          console.warn(`[deepseek] /cost fetch failed for ${days[i]} (audit cost missing):`, e);
+        }
         recs = mapper.mapSeriesPayload(json, { costJson });
       } catch (e) {
         failures.push(`${days[i]}: ${(e && e.message) || e}`);

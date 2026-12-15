@@ -34,8 +34,8 @@ const num = (v) => {
   return isFinite(n) ? n : 0;
 };
 
-// One row per (day x model x API key). Rows aggregate the same day across keys,
-// so re-crawling the same row never duplicates (D4/D19).
+// One row per (day x model x API key x project) as returned by the endpoint;
+// rowKey dedupes re-crawls of the same row (D4/D19).
 function rowKey(row) {
   return [row.timestamp, row.model, row.api_key_id || "", row.project_id || ""].join("|");
 }

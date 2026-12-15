@@ -19,8 +19,8 @@
 //   reasoning  = reasoning_tokens
 //   cacheWrite = 0 (no metric; P7)
 //   requests   = request_count
-// Vendor money fields (total_usage, byok_usage) are NOT read (P1/D16); the whole
-// row is kept in `raw` (D18).
+// total_usage IS read as vendorCost (the authoritative spend, D16); byok_usage
+// is not read. The whole row is kept in `raw` (D18).
 
 import { normalizeRecord, makeId, dayToISO, exclusiveOutput } from "../../shared/canonical.js";
 

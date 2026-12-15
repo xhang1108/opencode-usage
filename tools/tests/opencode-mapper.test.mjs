@@ -8,7 +8,6 @@ import {
   buildRowsUrl,
   mapUsageRow,
   mapUsageRows,
-  latestCreatedAt,
   USAGE_ROWS_PATH,
   USAGE_ROWS_MAX_PAGE_SIZE,
 } from "../../extension/vendors/opencode/mapper.js";
@@ -107,7 +106,7 @@ test("mapUsageRow coerces numeric cost and skips non-succeeded/non-inference row
   assert.equal(mapUsageRow({ ...ROW, id: "x3", outcome: "failed" }), null);
 });
 
-test("mapUsageRows filters skipped rows and latestCreatedAt picks the newest", () => {
+test("mapUsageRows filters skipped rows", () => {
   const rows = [
     { ...ROW },
     null,
@@ -117,8 +116,6 @@ test("mapUsageRows filters skipped rows and latestCreatedAt picks the newest", (
   const recs = mapUsageRows(rows);
   assert.equal(recs.length, 2);
   assert.equal(recs.every((r) => r.source === "opencode"), true);
-  assert.equal(latestCreatedAt(rows), new Date(1790333723708).toISOString());
-  assert.equal(latestCreatedAt([]), null);
   assert.equal(mapUsageRows(null).length, 0);
 });
 

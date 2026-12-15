@@ -97,7 +97,11 @@ export function parsePricingModels(markdown) {
     if (!cells) break; // end of the table block
     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // separator row
     const parsed = parseModelCell(cells[cols.model] || "");
-    if (!parsed) continue;
+    if (!parsed) {
+      // MEC-E59: log instead of silently dropping the row.
+      console.warn(`[xai-pricing] skipping row with unparseable model cell: ${JSON.stringify(cells[cols.model] || "")}`);
+      continue;
+    }
     const leg = {
       input: money(cells[cols.input]),
       output: money(cells[cols.output]),

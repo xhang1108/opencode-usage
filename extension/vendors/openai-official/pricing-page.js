@@ -107,7 +107,11 @@ export function parseStandardTable(md) {
     if (isSeparator(line)) continue;
 
     const id = modelId(cells[0]);
-    if (!/^(gpt-|o\d|davinci|babbage)/i.test(id)) continue; // header / separator rows
+    if (!/^(gpt-|o\d|davinci|babbage)/i.test(id)) {
+      // MEC-E34: log skipped rows so a new model family cannot vanish silently.
+      if (id) console.warn(`[openai-pricing] skipping row with unrecognised model id prefix: ${id}`);
+      continue; // header / separator rows
+    }
 
     const at = (role) => (cols[role] === undefined ? 0 : price(cells[cols[role]]));
     const entry = {

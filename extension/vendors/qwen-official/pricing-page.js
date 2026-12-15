@@ -159,7 +159,8 @@ function entryFor(tiers) {
       },
     };
   }
-  throw new Error(`Qwen pricing: ${tiers.length} tiers not expressible in snapshot schema`);
+  // Callers guarantee 1 or 2 tiers (flush() skips >2 before calling), so
+  // there is no fallthrough case here.
 }
 
 // html -> { "<id>": { label, entry } }

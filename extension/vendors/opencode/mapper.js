@@ -87,13 +87,3 @@ export function mapUsageRow(row, { source = "opencode" } = {}) {
 export function mapUsageRows(rows, opts) {
   return (rows || []).map((r) => mapUsageRow(r, opts)).filter(Boolean);
 }
-
-// Latest startedAt across rows (rows arrive newest-first, but be defensive).
-export function latestCreatedAt(rows) {
-  let max = null;
-  for (const row of rows || []) {
-    const t = row && row.startedAt != null ? Number(row.startedAt) : NaN;
-    if (!isNaN(t) && (max == null || t > max)) max = t;
-  }
-  return max == null ? null : new Date(max).toISOString();
-}

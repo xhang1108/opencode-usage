@@ -215,7 +215,11 @@
       }
     }
     if (failures.length > 0) {
-      throw new Error(`Groq: ${failures.length} request(s) failed after retries — ${failures.slice(0, 3).join("; ")}${failures.length > 3 ? " …" : ""}`);
+      // MEC-E16: batches already delivered are stored and dedupe by id, so
+      // the message must say a re-run is safe instead of implying all was lost.
+      throw new Error(
+        `Groq: ${failures.length} request(s) failed after retries (${records} rows already sent and stored; re-running is safe) — ${failures.slice(0, 3).join("; ")}${failures.length > 3 ? " …" : ""}`
+      );
     }
     return { windows, orgs: orgs.length, records, added };
   }
