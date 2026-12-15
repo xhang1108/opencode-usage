@@ -99,9 +99,13 @@ const manifestOut = JSON.stringify(nextManifest, null, 2) + "\n";
 const registryOut = JSON.stringify(nextRegistry, null, 2) + "\n";
 
 if (process.argv.includes("--check")) {
+  // MEC-F06: compare line-ending-insensitively. On a Windows checkout the
+  // committed JSON files are CRLF while the generator emits LF, which used
+  // to report every file stale even when the content was identical.
+  const sameContent = (generated, onDisk) => generated.replace(/\r\n/g, "\n") === onDisk.replace(/\r\n/g, "\n");
   const stale = [];
-  if (manifestOut !== readFileSync(manifestPath, "utf8")) stale.push("extension/manifest.json");
-  if (registryOut !== readFileSync(registryPath, "utf8")) stale.push("extension/shared/vendors.json");
+  if (!sameContent(manifestOut, readFileSync(manifestPath, "utf8"))) stale.push("extension/manifest.json");
+  if (!sameContent(registryOut, readFileSync(registryPath, "utf8"))) stale.push("extension/shared/vendors.json");
   if (stale.length > 0) {
     console.error(`Out of date: ${stale.join(", ")}. Run: node tools/build-manifest.mjs`);
     process.exit(1);

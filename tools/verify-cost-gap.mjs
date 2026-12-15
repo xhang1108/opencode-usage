@@ -19,7 +19,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseCSV, rowsToObjects } from "../extension/shared/csv.js";
-import { getRateEntryFromRates, getWindow, resolveTable, computeCost, effectiveTimeMs } from "../extension/shared/pricing.js";
+import { effectiveTimeMs } from "../extension/shared/pricing.js";
 import { priceWithConfig } from "../extension/dashboard/core/pricing-config.js";
 import { normalizeUnifiedPricing, buildUnifiedIndex, priceUnified } from "../extension/shared/unified.js";
 import { buildPricing } from "../extension/shared/preset.js";
@@ -125,6 +125,12 @@ function main() {
   const unpriceable = picked.filter((r) => Number.isNaN(effectiveTimeMs(r))).length;
   console.log(`csv=${csvPath}  records=${records.length}  matched=${sum.n}  raw-missing-time=${rawNoTime}  unpriceable=${unpriceable}`);
   console.log(`filter: source=${source || "*"} model=${model || "*"} range=${start || "*"}..${end || "*"}`);
+  // MEC-F23: matching zero records means the filter (or CSV) is wrong — that
+  // is a failed reconciliation, not a successful $0-gap report.
+  if (sum.n === 0) {
+    console.error("verify-cost-gap: no records matched the filter — reconciliation did not run");
+    process.exit(1);
+  }
   console.log("");
   console.log("TOKENS");
   console.log(`  input        ${sum.input.toLocaleString()}`);

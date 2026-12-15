@@ -86,7 +86,9 @@ export function namesOf(arr) {
     .join(",");
 }
 
-function report(name, result, { showShapePath = ["data", 0] } = {}) {
+// MEC-R25: credentialed (Bearer/api-key) responses may carry balance/usage
+// payloads — their raw snippet is never printed, only status/shape.
+function report(name, result, { showShapePath = ["data", 0], showSnippet = true } = {}) {
   let shape = null;
   if (result.json) {
     let node = result.json;
@@ -98,7 +100,7 @@ function report(name, result, { showShapePath = ["data", 0] } = {}) {
   }
   const rowCount = result.json?.data && Array.isArray(result.json.data) ? result.json.data.length : null;
   console.log(`\n## ${name}`);
-  console.log(`status=${result.status} rows=${rowCount ?? "-"} snippet=${result.snippet.slice(0, 160)}`);
+  console.log(`status=${result.status} rows=${rowCount ?? "-"}${showSnippet ? ` snippet=${result.snippet.slice(0, 160)}` : " snippet=<redacted>"}`);
   if (shape) console.log(`shape=${JSON.stringify(shape)}`);
 }
 
@@ -110,10 +112,25 @@ async function main() {
 
   console.log(`keys present: openrouter=${!!OPENROUTER_KEY} deepseek=${!!DEEPSEEK_KEY} mimo=${!!MIMO_KEY} commandcode=${!!CMD_KEY} ${REDACTED}`);
 
+  // MEC-F22: unreachable endpoints and 5xx count as probe failures so the
+  // process exits non-zero instead of always reporting success. Informative
+  // 4xx answers (auth required, not found) are probe results, not failures.
+  let failures = 0;
+  const probeJson = async (...a) => {
+    const r = await getJson(...a);
+    if (r.status == null || r.status >= 500) failures++;
+    return r;
+  };
+  const probePost = async (...a) => {
+    const r = await postJson(...a);
+    if (r.status == null || r.status >= 500) failures++;
+    return r;
+  };
+
   // 1. OpenRouter — public models list (no key needed)
   report(
     "openrouter GET /api/v1/models (public)",
-    await getJson("https://openrouter.ai/api/v1/models"),
+    await probeJson("https://openrouter.ai/api/v1/models"),
     { showShapePath: ["data", 0] }
   );
 
@@ -121,21 +138,21 @@ async function main() {
   if (OPENROUTER_KEY) {
     report(
       "openrouter GET /api/v1/activity (Bearer)",
-      await getJson("https://openrouter.ai/api/v1/activity", { bearer: OPENROUTER_KEY }),
-      { showShapePath: ["data", 0] }
+      await probeJson("https://openrouter.ai/api/v1/activity", { bearer: OPENROUTER_KEY }),
+      { showShapePath: ["data", 0], showSnippet: false }
     );
     // 2b. Analytics meta (which metrics exist?) + 7d sample query.
     // This answers: does cached_tokens exist, and does input = prompt - cached hold?
-    const meta = await getJson("https://openrouter.ai/api/v1/analytics/meta", { bearer: OPENROUTER_KEY });
+    const meta = await probeJson("https://openrouter.ai/api/v1/analytics/meta", { bearer: OPENROUTER_KEY });
     const m = meta.json?.data ?? {};
     console.log("\n## openrouter GET /api/v1/analytics/meta (Bearer)");
-    console.log(`status=${meta.status} meta_keys=${meta.json?.data ? Object.keys(m).join(",") : "(unreadable) snippet=" + meta.snippet.slice(0, 120)}`);
+    console.log(`status=${meta.status} meta_keys=${meta.json?.data ? Object.keys(m).join(",") : "(unreadable)"}`);
     console.log(`metrics=${namesOf(m.metrics) ?? "(unreadable)"}`);
     console.log(`dimensions=${namesOf(m.dimensions) ?? "(none)"}`);
     console.log(`operators=${namesOf(m.operators) ?? "(none)"}`);
     console.log(`granularities=${namesOf(m.granularities) ?? "(none)"}`);
     const range = lastDays(90);
-    const q = await postJson(
+    const q = await probePost(
       "https://openrouter.ai/api/v1/analytics/query",
       {
         metrics: ["tokens_prompt", "tokens_completion", "reasoning_tokens", "cached_tokens", "request_count"],
@@ -151,7 +168,7 @@ async function main() {
     console.log("\n## openrouter POST /api/v1/analytics/query 90d sample (Bearer)");
     console.log(`status=${q.status} range=${range.start.slice(0, 10)}..${range.end.slice(0, 10)} rows=${Array.isArray(rows) ? rows.length : "-"}`);
     if (first) console.log(`shape=${JSON.stringify(shapeOf(first))}`);
-    else console.log(`snippet=${q.snippet.slice(0, 160)}`);
+    // No snippet fallback: this is a Bearer response (MEC-R25).
   } else {
     console.log("\n## openrouter GET /api/v1/activity + analytics/query (Bearer)\nskipped: OPENROUTER_API_KEY not set");
   }
@@ -160,13 +177,13 @@ async function main() {
   if (DEEPSEEK_KEY) {
     report(
       "deepseek GET /user/balance (Bearer)",
-      await getJson("https://api.deepseek.com/user/balance", { bearer: DEEPSEEK_KEY }),
-      { showShapePath: [] }
+      await probeJson("https://api.deepseek.com/user/balance", { bearer: DEEPSEEK_KEY }),
+      { showShapePath: [], showSnippet: false }
     );
     report(
       "deepseek GET /v1/models (Bearer)",
-      await getJson("https://api.deepseek.com/v1/models", { bearer: DEEPSEEK_KEY }),
-      { showShapePath: ["data", 0] }
+      await probeJson("https://api.deepseek.com/v1/models", { bearer: DEEPSEEK_KEY }),
+      { showShapePath: ["data", 0], showSnippet: false }
     );
   } else {
     console.log("\n## deepseek /user/balance + /v1/models\nskipped: DEEPSEEK_API_KEY not set");
@@ -176,10 +193,10 @@ async function main() {
   if (MIMO_KEY) {
     report(
       "mimo GET /v1/models (api-key)",
-      await getJson("https://api.xiaomimimo.com/v1/models", {
+      await probeJson("https://api.xiaomimimo.com/v1/models", {
         headers: { "api-key": MIMO_KEY },
       }),
-      { showShapePath: ["data", 0] }
+      { showShapePath: ["data", 0], showSnippet: false }
     );
   } else {
     console.log("\n## mimo GET /v1/models\nskipped: MIMO_API_KEY not set");
@@ -188,15 +205,20 @@ async function main() {
   // 5. CommandCode — provider models list (probe auth requirement)
   report(
     "commandcode GET /provider/v1/models (no key probe)",
-    await getJson("https://api.commandcode.ai/provider/v1/models"),
+    await probeJson("https://api.commandcode.ai/provider/v1/models"),
     { showShapePath: ["data", 0] }
   );
   if (CMD_KEY) {
     report(
       "commandcode GET /provider/v1/models (Bearer)",
-      await getJson("https://api.commandcode.ai/provider/v1/models", { bearer: CMD_KEY }),
-      { showShapePath: ["data", 0] }
+      await probeJson("https://api.commandcode.ai/provider/v1/models", { bearer: CMD_KEY }),
+      { showShapePath: ["data", 0], showSnippet: false }
     );
+  }
+
+  if (failures > 0) {
+    console.error(`probe-vendors: ${failures} endpoint(s) unreachable or 5xx`);
+    process.exitCode = 1;
   }
 }
 

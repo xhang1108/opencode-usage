@@ -105,6 +105,15 @@ export function collectRecords(rows, { workspace, prefix } = {}) {
 }
 
 function main() {
+  // MEC-R28: a flag without a value is a usage error (exit 2), never a silent
+  // fallback to defaults/stdout that looks like a successful export.
+  for (const flag of ["--db", "--out", "--workspace", "--prefix"]) {
+    const i = process.argv.indexOf(flag);
+    if (i !== -1 && (!process.argv[i + 1] || process.argv[i + 1].startsWith("--"))) {
+      console.error("usage: node tools/import-local.mjs [--db <path>] [--out <file>] [--workspace <name>] [--prefix <prefix>]");
+      process.exit(2);
+    }
+  }
   const dbPath = argValue("--db") || defaultDbPath();
   const outPath = argValue("--out") || null;
   const workspace = argValue("--workspace") || "Local";

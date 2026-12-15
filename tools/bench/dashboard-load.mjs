@@ -1,11 +1,13 @@
 // tools/bench/dashboard-load.mjs
 // Pure-module benchmark for the dashboard load path (plan §2).
 //
-// Protocol (plan §2.1): a *deterministic* fixture (fixed seed, fixed record
-// count / model mix / date span / unpriced count), median-of-N with a warmup,
-// and a no-op pricer control row to isolate the pricing cost. Absolute numbers
-// are machine-dependent; the ratios and the fixture are what regressions are
-// compared against.
+// Protocol (plan §2.1): a seeded fixture (fixed seed, record count / date
+// span / unpriced count), median-of-N with a warmup, and a no-op pricer
+// control row to isolate the pricing cost. Absolute numbers are
+// machine-dependent; the ratios are what regressions are compared against.
+// MEC-G10 caveat: the model pool is drawn from the CURRENT committed preset's
+// assign keys, so the fixture drifts whenever the preset changes — re-baseline
+// after preset updates instead of expecting bit-identical fixtures forever.
 //
 // Run:
 //   node tools/bench/dashboard-load.mjs                       # 30k / 60k / 120k
@@ -197,8 +199,8 @@ const ROWS = [
 ];
 
 function printReport(out) {
-  const { reps, models, results } = out;
-  console.log(`\nDashboard load benchmark — fixture: days=365, models=${models}, reps=${reps} (median)\n`);
+  const { reps, days, models, results } = out;
+  console.log(`\nDashboard load benchmark — fixture: days=${days}, models=${models}, reps=${reps} (median)\n`);
   const header = ["phase", ...results.map((r) => `${r.size.toLocaleString()} (${(r.bytes / 1048576).toFixed(2)} MB)`)];
   console.log("| " + header.join(" | ") + " |");
   console.log("|" + header.map(() => "---").join("|") + "|");

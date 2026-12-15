@@ -30,15 +30,13 @@ test("unified preset is in sync with its builder", () => {
 });
 
 // The builder reports groups that fold different series/versions/variants so a
-// risky merge is visible instead of silent. All three folds are now priced:
-// deepseek flash by its official parser, glm stealth and muse contributor by
-// the hand-transcribed official overrides (both families have no daily parser).
+// risky merge is visible instead of silent. MEC-G12: assert the report's
+// SHAPE (a header plus at least one "<id>  [kind]" fold line), not today's
+// exact model list — legitimate catalog changes must not turn this red.
 test("unified builder reports cross-boundary merges for review", () => {
   const out = runCheck("tools/build-unified-preset.mjs");
   assert.match(out, /merge across a structural boundary/);
-  assert.match(out, /deepseek-4-flash {2}\[version\]/);
-  assert.match(out, /glm-5\.3-flash {2}\[series\]/);
-  assert.match(out, /muse-1\.2-spark-contributor {2}\[version\]/);
+  assert.match(out, /\S+ {2}\[(version|series|variant)\]/, "expected at least one reported fold line");
 });
 
 // `until` only retires a model from the peak/off-peak picker. A unified group

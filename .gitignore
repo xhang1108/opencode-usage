@@ -1,6 +1,11 @@
 # Private keys (signing / packing only - never commit)
 *.pem
 
+# Dependencies / local secrets (never commit)
+node_modules/
+.env
+.env.*
+
 # Browser panel screenshots
 .openchamber/
 

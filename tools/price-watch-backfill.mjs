@@ -67,8 +67,15 @@ async function fetchArchived(url, ts) {
 }
 
 const srcIdx = process.argv.indexOf("--source");
-const source = srcIdx !== -1 ? process.argv[srcIdx + 1] : "deepseek-official";
 const limIdx = process.argv.indexOf("--limit");
+// MEC-R28: a flag without a value is a usage error (exit 2), never a silent
+// default or NaN limit.
+const flagMissing = (idx) => idx !== -1 && (!process.argv[idx + 1] || process.argv[idx + 1].startsWith("--"));
+if (flagMissing(srcIdx) || flagMissing(limIdx) || (limIdx !== -1 && (!Number.isFinite(Number(process.argv[limIdx + 1])) || Number(process.argv[limIdx + 1]) < 0))) {
+  console.error("usage: node tools/price-watch-backfill.mjs [--source <source>] [--limit <n>]");
+  process.exit(2);
+}
+const source = srcIdx !== -1 ? process.argv[srcIdx + 1] : "deepseek-official";
 const limit = limIdx !== -1 ? Number(process.argv[limIdx + 1]) : Infinity;
 
 const cfg = VENDORS[source];
@@ -79,10 +86,12 @@ if (!cfg) {
 const parser = await loadParser(cfg);
 
 const candidates = [];
+let cdxFailures = 0;
 for (const url of ARCHIVED[source] || []) {
   try {
     for (const ts of await cdxTimestamps(url)) candidates.push({ url, ts });
   } catch (e) {
+    cdxFailures++;
     console.error(`CDX failed for ${url}: ${e.message}`);
   }
 }
@@ -93,16 +102,22 @@ const seen = new Set(loadSnapshots(cfg).map(modelsKey));
 let lastKey = null;
 let written = 0;
 let checked = 0;
+let fetchFailures = 0;
+let parseFailures = 0;
 
 for (const c of candidates) {
   if (checked >= limit) break;
   checked++;
   const html = await fetchArchived(c.url, c.ts);
-  if (!html) continue;
+  if (!html) {
+    fetchFailures++;
+    continue;
+  }
   let snap;
   try {
     snap = parser.snapshotFromPage(html, isoFromWayback(c.ts), { source });
   } catch (e) {
+    parseFailures++;
     continue; // page shape not parseable (older layout) - skip
   }
   const key = modelsKey(snap);
@@ -119,3 +134,13 @@ for (const c of candidates) {
 
 const out = await rebuildPreset(source, cfg);
 console.log(`${source}: backfill checked=${checked} written=${written} snapshots=${out.snapshots} targets=${out.targets} modelMap=${out.modelMap}`);
+// MEC-F11: failures must not exit 0 as a false success. CDX/fetch failures
+// always count; per-page parse skips count only when nothing was written at
+// all (older-layout skips alongside real writes are expected history).
+const failures = cdxFailures + fetchFailures + (written === 0 ? parseFailures : 0);
+if (failures > 0) {
+  console.error(
+    `price-watch-backfill: ${failures} failure(s) (cdx=${cdxFailures} fetch=${fetchFailures} parse=${written === 0 ? parseFailures : 0})`
+  );
+  process.exitCode = 1;
+}

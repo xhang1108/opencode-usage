@@ -1,8 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { shapeOf, namesOf, lastDays } from "../probe-vendors.mjs";
 import { arg, NUMERIC, coerceRecord } from "../verify-cost-gap.mjs";
+import { watchOne as priceWatchOne } from "../price-watch.mjs";
+import { watchOne as modelWatchOne } from "../model-watch.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const runTool = (rel, args) => spawnSync(process.execPath, [path.join(root, "tools", rel), ...args], { cwd: root, encoding: "utf8" });
 
 test("shapeOf describes primitives, objects, and arrays", () => {
   assert.equal(shapeOf(1), "number");
@@ -103,4 +113,44 @@ test("coerceRecord coerces numeric fields and drops empty strings", () => {
   assert.deepEqual(coerceRecord({ input: "" }), {});
   assert.deepEqual(coerceRecord({ input: "not-a-number" }), {});
   assert.deepEqual(coerceRecord({ vendorCost: "1.25" }), { vendorCost: 1.25 });
+});
+
+test("MEC-F23: verify-cost-gap exits 1 when no records match, 0 when one does", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "verify-cost-gap-"));
+  const header = "source,model,time,input,output\n";
+  const emptyCsv = path.join(dir, "empty.csv");
+  writeFileSync(emptyCsv, header);
+  const noMatch = runTool("verify-cost-gap.mjs", ["--csv", emptyCsv]);
+  assert.equal(noMatch.status, 1, noMatch.stderr);
+  assert.match(noMatch.stderr, /no records matched/);
+
+  const oneCsv = path.join(dir, "one.csv");
+  writeFileSync(oneCsv, header + "opencode,m1,2026-01-01T00:00:00Z,10,5\n");
+  const matched = runTool("verify-cost-gap.mjs", ["--csv", oneCsv]);
+  assert.equal(matched.status, 0, matched.stderr);
+  assert.match(matched.stdout, /matched=1/);
+});
+
+test("MEC-R28: watcher/CLI flags without values are usage errors (exit 2)", () => {
+  const cases = [
+    ["price-watch.mjs", ["--source"]],
+    ["model-watch.mjs", ["--source"]],
+    ["price-watch-backfill.mjs", ["--source"]],
+    ["price-watch-backfill.mjs", ["--limit", "--source", "deepseek-official"]],
+    ["extract-preset.mjs", ["--source"]],
+    ["import-local.mjs", ["--out"]],
+  ];
+  for (const [tool, args] of cases) {
+    const res = runTool(tool, args);
+    assert.equal(res.status, 2, `${tool} ${args.join(" ")}: stdout=${res.stdout} stderr=${res.stderr}`);
+    assert.match(res.stderr, /usage:/, `${tool} should print usage`);
+  }
+});
+
+test("MEC-R28: watchOne rejects an unknown source with a clear error", async () => {
+  await assert.rejects(() => priceWatchOne("nope-source", undefined), /Unknown source: nope-source/);
+  await assert.rejects(
+    () => modelWatchOne("nope-source", { fetchIds: async () => { throw new Error("must not fetch"); } }),
+    /Unknown source: nope-source/
+  );
 });

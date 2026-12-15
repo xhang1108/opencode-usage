@@ -367,10 +367,9 @@ const AUTHORED_FOLDS = {
 // spelling without a "<source>:<model>" literal anywhere.
 const MODEL_ALIASES = JSON.parse(readFileSync(resolve(root, "tools/model-aliases.json"), "utf8")).aliases || [];
 
-// Models whose shipped fallback price must be suppressed regardless of what the
-// vendor table carries (e.g. a withdrawn listing). Empty for now: Omen Alpha's
-// price is GitHub-fetched (added 2026-09-04) so it is kept.
-const AUTHORED_UNPRICED = new Set();
+// NOTE (MEC-F27): an AUTHORED_UNPRICED suppression set existed here but was
+// permanently empty — dead configuration, removed. Reintroduce it only with
+// a real entry and a test pinning the suppressed model.
 
 // --- Union-find over fingerprints --------------------------------------------
 const parent = new Map();
@@ -395,7 +394,6 @@ function union(a, b) {
 const keyFp = new Map(); // "<source>:<model>" -> raw fingerprint
 const targetCount = new Map(); // fingerprint -> how often it is a canonical target
 const candidates = []; // { key, fp, rates, source }
-const modelName = (key) => String(key).split(":").pop();
 
 for (const source of SOURCES) {
   const preset = PRESETS[source];
@@ -411,7 +409,7 @@ for (const source of SOURCES) {
     const rates = target && Array.isArray(target.rates) && target.rates.length ? target.rates : null;
     // opencode (go.mdx) contributes structure only — its rates are never
     // candidates, so a group that only an opencode table prices becomes unpriced.
-    if (rates && source !== "opencode" && !AUTHORED_UNPRICED.has(modelName(key))) candidates.push({ key, fp: kf, rates, source });
+    if (rates && source !== "opencode") candidates.push({ key, fp: kf, rates, source });
   }
 }
 
@@ -435,6 +433,11 @@ const aliasTokens = new Set();
 for (const entry of MODEL_ALIASES) {
   const canonical = entry && entry.canonical;
   if (typeof canonical !== "string" || !canonical) throw new Error("model-aliases: entry without a canonical model");
+  // MEC-F27: an entry with no match tokens must fail loudly instead of
+  // silently emitting no alias key at all.
+  if (!Array.isArray(entry.match) || entry.match.length === 0) {
+    throw new Error(`model-aliases: entry for ${canonical} has no match tokens`);
+  }
   const canonFp = parse(canonical).fingerprint;
   find(canonFp);
   for (const raw of Array.isArray(entry.match) ? entry.match : []) {

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -78,6 +79,42 @@ test("no web_accessible_resource opts into a dynamic URL (H4)", () => {
 test("extension pages pin the strict CSP", () => {
   const manifest = readJSON(path.join(ext, "manifest.json"));
   assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'none'");
+});
+
+test("MEC-A21: background worker, run_at and WAR entries stay locked to vendor.json", () => {
+  const manifest = readJSON(path.join(ext, "manifest.json"));
+  const registry = readJSON(path.join(ext, "shared/vendors.json"));
+  assert.equal(manifest.background.service_worker, "background.js");
+  assert.equal(manifest.background.type, "module");
+
+  const warResources = new Set((manifest.web_accessible_resources || []).flatMap((e) => e.resources || []));
+  for (const v of loadVendors()) {
+    const reg = registry.vendors.find((x) => x.source === v.source);
+    const script = v.crawl && v.crawl.contentScript;
+    const declared = [...((v.crawl && v.crawl.webAccessible) || []), ...((v.crawl && v.crawl.worker) ? [v.crawl.worker] : [])];
+    for (const r of declared) {
+      assert.ok(warResources.has(r), `${v.source} declared WAR resource must be registered: ${r}`);
+    }
+    if (script && v.defaultEnabled === true) {
+      const entry = manifest.content_scripts.find((c) => (c.js || []).includes(script));
+      assert.ok(entry, `${v.source} static content script entry must exist`);
+      assert.equal(entry.run_at, reg.crawlRunAt, `${v.source} run_at must match the registry`);
+    }
+  }
+});
+
+test("MEC-D05: dashboard import file picker accepts backup .zip files", () => {
+  const html = fs.readFileSync(path.join(ext, "dashboard/dashboard.html"), "utf8");
+  const accept = /id="importExportFile" accept="([^"]+)"/.exec(html)?.[1] || "";
+  assert.ok(accept.split(",").includes(".zip"), `accept="${accept}" must include .zip (backup exports are zips)`);
+});
+
+test("MEC-F06: build-manifest --check passes regardless of on-disk line endings", () => {
+  const res = spawnSync(process.execPath, [path.join(root, "tools/build-manifest.mjs"), "--check"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  assert.equal(res.status, 0, res.stderr || res.stdout);
 });
 
 test("every web_accessible_resource file exists", () => {

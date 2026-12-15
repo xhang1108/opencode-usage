@@ -263,7 +263,13 @@ export function listSnapshots(cfg) {
     .sort();
 }
 
+// MEC-R26: parser modules are code execution by path — only the exact paths
+// declared in VENDORS may be loaded, never an arbitrary caller-supplied path.
+const ALLOWED_PARSERS = new Set(Object.values(VENDORS).map((v) => v && v.parser).filter(Boolean));
 export function loadParser(cfg) {
+  if (!cfg || !ALLOWED_PARSERS.has(cfg.parser)) {
+    throw new Error(`loadParser: parser not allowlisted: ${(cfg && cfg.parser) || cfg}`);
+  }
   return import(pathToFileURL(resolve(ROOT, cfg.parser)).href);
 }
 

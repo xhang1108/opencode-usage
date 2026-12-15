@@ -54,6 +54,7 @@ async function fetchPage(url, source) {
 }
 
 export async function watchOne(source, cfg, { allowShrink = false } = {}) {
+  if (!cfg) throw new Error(`Unknown source: ${source}`);
   const parser = await loadParser(cfg);
 
   const capture = async () => {
@@ -97,6 +98,10 @@ export async function watchOne(source, cfg, { allowShrink = false } = {}) {
 const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
   const i = process.argv.indexOf("--source");
+  if (i !== -1 && (!process.argv[i + 1] || process.argv[i + 1].startsWith("--"))) {
+    console.error("usage: node tools/price-watch.mjs [--source <source>] [--allow-shrink]");
+    process.exit(2);
+  }
   const sources = i !== -1 ? [process.argv[i + 1]] : Object.keys(VENDORS);
   const allowShrink = process.argv.includes("--allow-shrink");
   const errors = [];

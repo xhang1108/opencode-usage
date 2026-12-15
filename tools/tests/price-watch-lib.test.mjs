@@ -5,6 +5,8 @@ import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import {
+  VENDORS,
+  loadParser,
   snapshotFilename,
   isoFromWayback,
   modelsKey,
@@ -17,6 +19,14 @@ import {
   snapshotsDir,
 } from "../price-watch-lib.mjs";
 import { parsePricingModels as parseDeepSeek } from "../../extension/vendors/deepseek-official/pricing-page.js";
+
+test("MEC-R26: loadParser only loads VENDORS-allowlisted parser paths", async () => {
+  assert.throws(() => loadParser({ parser: "extension/vendors/evil.js" }), /not allowlisted/);
+  assert.throws(() => loadParser({}), /not allowlisted/);
+  assert.throws(() => loadParser(null), /not allowlisted/);
+  const mod = await loadParser(VENDORS["deepseek-official"]);
+  assert.equal(typeof mod.parsePricingModels, "function");
+});
 
 test("snapshotFilename strips separators and millisecond precision", () => {
   assert.equal(snapshotFilename("2026-09-13T07:30:02.000Z"), "20260913T073002Z.json");

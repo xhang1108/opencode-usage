@@ -165,6 +165,7 @@ export function assertNotSuspiciousShrink(prevModels, nextIds, { allowShrink = f
 // remaining sources. `opts` exists for tests (path/fetchIds); production calls
 // pass only allowShrink.
 export async function watchOne(source, opts = {}) {
+  if (!SOURCES[source]) throw new Error(`Unknown source: ${source}`);
   const cfg = SOURCES[source] || {};
   const path = opts.path || snapshotPath(source);
   const fetched = await (opts.fetchIds || (() => fetchModels(cfg)))();
@@ -221,6 +222,10 @@ export function summaryMarkdown(results, errors) {
 const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
   const argIndex = process.argv.indexOf("--source");
+  if (argIndex !== -1 && (!process.argv[argIndex + 1] || process.argv[argIndex + 1].startsWith("--"))) {
+    console.error("usage: node tools/model-watch.mjs [--source <source>] [--allow-shrink]");
+    process.exit(2);
+  }
   const sources = argIndex !== -1 ? [process.argv[argIndex + 1]] : Object.keys(SOURCES);
   const allowShrink = process.argv.includes("--allow-shrink");
   const results = [];
