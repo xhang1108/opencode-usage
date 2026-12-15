@@ -8,6 +8,7 @@ import {
   toISO,
   buildRates,
   buildPreset,
+  commitDateFromHeader,
 } from "../opencode/build-opencode-preset.mjs";
 import { validatePreset } from "../../extension/shared/preset.js";
 
@@ -62,6 +63,18 @@ test("parsePrice and toISO handle crawl column formats", () => {
   assert.equal(toISO("7/4/2025", "09:05:03"), "2025-07-04T09:05:03.000Z");
 });
 
+test("MEC-F01: ISO and legacy crawl headers resolve to the same UTC instant", () => {
+  assert.equal(commitDateFromHeader("=== abc1234 2026-01-01T01:23:45Z msg ==="), "2026-01-01T01:23:45.000Z");
+  assert.equal(commitDateFromHeader("=== abc1234 1/1/2026 01:23:45 msg ==="), "2026-01-01T01:23:45.000Z");
+  assert.equal(commitDateFromHeader("not a header"), null);
+  // And a build over ISO headers anchors rates at that instant.
+  const crawl = `=== abc1234 2026-01-01T01:23:45Z update\n` + row("+", "Foo", 1, 2);
+  const rates = buildPreset(crawl).targets["opencode:foo"].rates;
+  assert.equal(rates[0].from, null);
+  const crawl2 = `=== abc1234 2026-01-01T01:23:45Z update\n` + row("+", "Foo", 1, 2) + `=== def5678 2026-02-01T00:00:00Z update\n` + row("+", "Foo", 3, 4);
+  assert.equal(buildPreset(crawl2).targets["opencode:foo"].rates[1].from, "2026-02-01T00:00:00.000Z");
+});
+
 test("buildRates emits a version per price change", () => {
   const rates = buildRates([
     { date: D1, variant: "flat", prices: flat(1, 2) },
@@ -96,6 +109,17 @@ test("buildRates folds token tiers into a flat tier table", () => {
   assert.equal(rates[0].pricing.flat.tier.limit, 200000);
   assert.deepEqual(rates[0].pricing.flat.tier.low, flat(1, 2));
   assert.deepEqual(rates[0].pricing.flat.tier.high, flat(3, 4));
+});
+
+test("MEC-F04: buildRates fails closed on an orphan tier side instead of emitting flat:{ }", () => {
+  assert.throws(
+    () => buildRates([{ date: D1, variant: "tier-low", prices: flat(1, 2), k: 32000 }]),
+    /orphan tier/
+  );
+  assert.throws(
+    () => buildRates([{ date: D1, variant: "tier-high", prices: flat(3, 4), k: 200000 }]),
+    /orphan tier/
+  );
 });
 
 test("buildRates de-duplicates consecutive identical structures", () => {

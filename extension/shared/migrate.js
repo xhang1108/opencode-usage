@@ -43,15 +43,21 @@ function recordNeedsHeal(rec) {
 
 // Re-normalize a stored JSON record map, backfilling `time` from `date` (UTC
 // midnight). Returns the new JSON string, or null when nothing needed healing.
+// MEC-B07: unparseable JSON THROWS (instead of returning null) so the caller
+// can refuse to stamp the healed version — a corrupt map must never look
+// "already healed" or it can never be repaired.
 function healRecordMap(json) {
   if (typeof json !== "string" || json === "") return null;
   let map;
   try {
     map = JSON.parse(json);
   } catch (e) {
-    return null;
+    throw new Error(`corrupt JSON in stored record map: ${e.message}`);
   }
-  if (!map || typeof map !== "object" || Array.isArray(map)) return null;
+  if (!map || typeof map !== "object" || Array.isArray(map)) {
+    if (map === null) return null;
+    throw new Error("stored record map is not a JSON object");
+  }
   let dirty = false;
   for (const rec of Object.values(map)) {
     if (recordNeedsHeal(rec)) {
@@ -89,9 +95,25 @@ export const MIGRATIONS = [
     keys: RECORD_MAP_KEYS,
     apply(state) {
       const patch = {};
+      const failures = [];
+      const backupPatch = {};
       for (const key of RECORD_MAP_KEYS) {
-        const fixed = healRecordMap(state[key]);
-        if (fixed !== null) patch[key] = fixed;
+        try {
+          const fixed = healRecordMap(state[key]);
+          if (fixed !== null) patch[key] = fixed;
+        } catch (e) {
+          // Preserve the corrupt payload under a backup key; the runner
+          // (planMigrations) keeps a patch attached to the thrown error and
+          // refuses to advance past this version.
+          failures.push(key);
+          backupPatch[`${key}.corrupt-backup`] = state[key];
+        }
+      }
+      if (failures.length > 0) {
+        const err = new Error(`cannot heal corrupt record maps: ${failures.join(", ")}`);
+        err.keys = failures;
+        err.patch = backupPatch;
+        throw err;
       }
       return patch;
     },
@@ -126,12 +148,26 @@ export function planMigrations(state, steps = MIGRATIONS) {
 
   const patch = {};
   const applied = [];
+  const errors = [];
+  let version = from;
   let cur = { ...(state || {}) };
   for (const step of pending) {
-    const stepPatch = step.apply(cur) || {};
+    let stepPatch;
+    try {
+      stepPatch = step.apply(cur) || {};
+    } catch (e) {
+      // MEC-B07: a failed step does not advance the version and later steps
+      // do not run. Any backup patch attached to the error is kept so the
+      // corrupt payload survives under its backup key for inspection/repair.
+      if (e && e.patch) Object.assign(patch, e.patch);
+      errors.push({ to: step.to, keys: (e && e.keys) || [], message: String((e && e.message) || e) });
+      break;
+    }
     Object.assign(patch, stepPatch);
     cur = { ...cur, ...stepPatch };
     applied.push(step.to);
+    version = step.to;
   }
+  if (errors.length > 0) return { version, patch, applied, errors };
   return { version: STORAGE_SCHEMA_VERSION, patch, applied };
 }

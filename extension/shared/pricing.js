@@ -198,7 +198,7 @@ export function resolveTargetId(record, modelMap) {
 export function validateRates(models) {
   const errors = [];
   const isValidPrice = (v) => typeof v === "number" && isFinite(v) && v >= 0;
-  const checkTable = (table, label) => {
+  const checkTable = (table, label, requireAll = false) => {
     if (!table || typeof table !== "object") {
       errors.push(`${label} is not an object`);
       return;
@@ -218,7 +218,11 @@ export function validateRates(models) {
       }
     } else {
       for (const k of ["input", "output", "cacheRead", "cacheWrite"]) {
-        if (k in table && !isValidPrice(table[k])) errors.push(`${label}.${k} must be a non-negative number`);
+        // MEC-F04/C06: a flat table must carry all four fields. An empty or
+        // partial flat ({}) used to validate and then bill $0 downstream.
+        // (Peak/offpeak tables keep the legacy partial-table tolerance.)
+        if (requireAll && !(k in table)) errors.push(`${label}.${k} is missing`);
+        else if (k in table && !isValidPrice(table[k])) errors.push(`${label}.${k} must be a non-negative number`);
       }
     }
   };
@@ -263,7 +267,7 @@ export function validateRates(models) {
       const hasPeak = entry.windows && entry.windows.peak && entry.windows.peak.length > 0;
       if (!hasPeak) {
         if (!pricing.flat) errors.push(`${rule.model} version ${vi + 1} is missing the flat price table`);
-        else checkTable(pricing.flat, `${rule.model} version ${vi + 1} flat`);
+        else checkTable(pricing.flat, `${rule.model} version ${vi + 1} flat`, true);
       } else {
         if (!pricing.peak || !pricing.offpeak) errors.push(`${rule.model} version ${vi + 1} is missing the peak/offpeak price tables`);
         else {

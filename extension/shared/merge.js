@@ -1,7 +1,7 @@
 // extension/shared/merge.js
 // N-way merge + same-source dedupe (D2/B5). Zero chrome dependencies (P9).
 
-import { normalizeRecord } from "./canonical.js";
+import { normalizeRecord, validateRecord } from "./canonical.js";
 
 export const DEDUP_BUCKET_MS = 2 * 60 * 1000;
 
@@ -47,12 +47,17 @@ export function recordFingerprints(rec) {
 export function buildFingerprintBuckets(recs) {
   const buckets = new Set();
   for (const rec of recs || []) {
-    const fp = fingerprintOf(rec);
-    if (!fp) continue;
+    // MEC-B05: index under EVERY fingerprint candidate (raw + reconciled
+    // encoding), or a legacy inclusive-output backup row never matches its
+    // crawl row and the same usage is counted twice.
+    const fps = recordFingerprints(rec);
+    if (fps.length === 0) continue;
     const b = Math.floor(new Date(rec.time).getTime() / DEDUP_BUCKET_MS);
-    buckets.add(`${fp}@${b - 1}`);
-    buckets.add(`${fp}@${b}`);
-    buckets.add(`${fp}@${b + 1}`);
+    for (const fp of fps) {
+      buckets.add(`${fp}@${b - 1}`);
+      buckets.add(`${fp}@${b}`);
+      buckets.add(`${fp}@${b + 1}`);
+    }
   }
   return buckets;
 }
@@ -73,14 +78,28 @@ export function newestTime(...maps) {
   return max;
 }
 
-export function mergeRecords(...maps) {
+// MEC-B03: every record is normalized + validated; invalid rows are rejected
+// and counted instead of entering totals. `sources` gives a per-map default
+// source (parallel to `maps`) for records that carry none, so a vendor map's
+// rows are never silently attributed to opencode by the normalize default.
+// A record's own `source` always wins over the caller context.
+export function mergeRecords(maps, { source = null, sources = null } = {}) {
+  const list = Array.isArray(maps) ? maps : [maps];
   const merged = {};
   let added = 0;
-  for (const map of maps) {
+  let rejected = 0;
+  list.forEach((map, mi) => {
+    const ctxSource = (sources && sources[mi]) || source || undefined;
     for (const [id, rec] of Object.entries(map || {})) {
-      if (!rec || typeof rec !== "object" || !rec.model) continue;
-      const normalized = normalizeRecord(rec);
-      if (!normalized) continue;
+      if (!rec || typeof rec !== "object" || !rec.model) {
+        rejected++;
+        continue;
+      }
+      const normalized = normalizeRecord(rec, { source: ctxSource });
+      if (!normalized || !validateRecord(normalized).ok) {
+        rejected++;
+        continue;
+      }
       if (!Object.hasOwn(merged, id)) added++;
       if (id === "__proto__") {
         Object.defineProperty(merged, id, { value: normalized, enumerable: true, configurable: true, writable: true });
@@ -88,8 +107,8 @@ export function mergeRecords(...maps) {
         merged[id] = normalized;
       }
     }
-  }
-  return { merged, added };
+  });
+  return { merged, added, rejected };
 }
 
 // Hide `primary` records (e.g. crawl) that duplicate `secondary` (e.g. file/DB).
@@ -120,15 +139,27 @@ export function isLocalLooking(id, rec) {
 export function hideDayAnchoredImportCopies(records) {
   const out = {};
   const crawlFps = new Set();
+  const dayOf = (rec) => {
+    const t = new Date(rec && rec.time).getTime();
+    return isNaN(t) ? "" : new Date(t).toISOString().slice(0, 10);
+  };
   for (const rec of Object.values(records || {})) {
     if (!rec || isDayAnchoredRecord(rec)) continue;
-    const fp = fingerprintOf(rec);
-    if (fp) crawlFps.add(`${rec.source || "opencode"}|${fp}`);
+    // MEC-B04: scope by calendar day (UTC date of the crawl instant). Same
+    // token counts on a DIFFERENT day are a different dose/usage, not a copy.
+    const day = dayOf(rec);
+    for (const fp of recordFingerprints(rec)) {
+      crawlFps.add(`${rec.source || "opencode"}|${day}|${fp}`);
+    }
   }
   let dropped = 0;
   for (const [id, rec] of Object.entries(records || {})) {
-    const fp = fingerprintOf(rec);
-    if (rec && fp && isDayAnchoredRecord(rec) && crawlFps.has(`${rec.source || "opencode"}|${fp}`)) {
+    const day = rec ? dayOf(rec) : "";
+    const hit =
+      rec &&
+      isDayAnchoredRecord(rec) &&
+      recordFingerprints(rec).some((fp) => crawlFps.has(`${rec.source || "opencode"}|${day}|${fp}`));
+    if (hit) {
       dropped++;
       continue;
     }

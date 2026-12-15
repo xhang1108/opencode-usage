@@ -81,6 +81,20 @@ test("records from other sources keep their own key", () => {
   assert.deepEqual(drift.recoverable, ["openrouter:x/y"]);
 });
 
+test("MEC-C01: shipped resolving via alias under a different id counts as repriced, not lost", () => {
+  const stored = {
+    groups: [{ id: "mine", rates: flat(1) }],
+    assign: { "opencode:custom": "mine" },
+  };
+  const shipped = {
+    groups: [{ id: "g1", rates: flat(2) }],
+    assign: { "alias:custom": "g1" },
+  };
+  const drift = computePresetDrift({ stored, shipped, records: [rec("custom")] });
+  assert.equal(drift.lostCount, 0);
+  assert.equal(drift.repricedCount, 1);
+});
+
 test("reports models only the stored list prices, since a reset would unprice them", () => {
   const stored = {
     groups: [{ id: "mine", rates: flat(1) }],

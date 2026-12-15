@@ -19,6 +19,13 @@ test("validateRates accepts flat and peak/offpeak configs", () => {
   assert.deepEqual(validateRates([FLAT, PEAK]), []);
 });
 
+test("MEC-F04: validateRates requires all four flat fields (empty flat is invalid)", () => {
+  const emptyFlat = { model: "m", rates: [{ from: null, pricing: { flat: {} } }] };
+  const errs = validateRates([emptyFlat]);
+  assert.ok(errs.some((e) => /flat\.input is missing/.test(e)), errs.join("; "));
+  assert.ok(errs.some((e) => /flat\.cacheWrite is missing/.test(e)), errs.join("; "));
+});
+
 test("validateRates flags duplicates, missing tables and bad windows", () => {
   const dup = { model: "m", rates: [{ from: null, pricing: { flat: { input: 1 } } }, { from: null, pricing: { flat: { input: 2 } } }] };
   assert.ok(validateRates([dup]).some((e) => /same effective-from/.test(e)));

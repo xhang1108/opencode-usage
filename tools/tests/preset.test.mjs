@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { buildPricing, validatePreset } from "../../extension/shared/preset.js";
-import { safeSourceName } from "../extract-preset.mjs";
+import { safeSourceName, presetFromSource } from "../extract-preset.mjs";
+import { makeTargetId } from "../../extension/dashboard/core/pricing-config.js";
 
 const OPENCODE = {
   source: "opencode",
@@ -10,10 +11,19 @@ const OPENCODE = {
   targets: {
     "opencode:deepseek-v4.1-flash": {
       label: "deepseek-v4.1-flash",
-      rates: [{ from: null, pricing: { flat: { input: 0.15 } } }],
+      rates: [{ from: null, pricing: { flat: { input: 0.15, output: 0.15, cacheRead: 0, cacheWrite: 0 } } }],
     },
   },
 };
+
+test("MEC-F15: presetFromSource fails closed on malformed rules and empty sources", () => {
+  const rate = { from: null, pricing: { flat: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } } };
+  assert.throws(() => presetFromSource({ source: "x", models: [{ model: "a" }] }, "x", makeTargetId), /malformed/);
+  assert.throws(() => presetFromSource({ source: "x", models: [{}] }, "x", makeTargetId), /malformed/);
+  assert.throws(() => presetFromSource({ source: "x", models: [] }, "x", makeTargetId), /zero targets/);
+  const preset = presetFromSource({ source: "x", models: [{ model: "a", rates: [rate] }] }, "x", makeTargetId);
+  assert.equal(Object.keys(preset.targets).length, 1);
+});
 
 test("buildPricing merges presets (later presets win per target)", () => {
   const other = {
@@ -24,7 +34,7 @@ test("buildPricing merges presets (later presets win per target)", () => {
   const pricing = buildPricing({ presets: [OPENCODE, other] });
   assert.equal(pricing.modelMap["opencode:deepseek-v4.1-flash"], "opencode:deepseek-v4.1-flash");
   assert.equal(pricing.modelMap["opencode:other"], "opencode:other");
-  assert.deepEqual(pricing.targets["opencode:deepseek-v4.1-flash"].rates[0].pricing.flat, { input: 0.15 });
+  assert.deepEqual(pricing.targets["opencode:deepseek-v4.1-flash"].rates[0].pricing.flat, { input: 0.15, output: 0.15, cacheRead: 0, cacheWrite: 0 });
 });
 
 test("buildPricing handles empty input", () => {

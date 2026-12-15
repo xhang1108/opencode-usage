@@ -59,9 +59,13 @@ export function computePresetDrift({ stored, shipped, records } = {}) {
     const before = targetId ? storedIndex.get(targetId) : null;
     const after = targetId ? shippedIndex.get(targetId) : null;
     if (!after) {
-      // The stored list prices this model from a group the shipped list does not
-      // have (a custom assignment). Say so: a reset would leave it unpriced.
-      lost.add(recordKey(rec));
+      // The stored targetId does not exist in the shipped list, but the record
+      // may still resolve there via fingerprint/alias under a DIFFERENT id.
+      // Price it directly (MEC-C01): unpriced there means truly lost (a reset
+      // would unprice it); priced at a different cost means repriced.
+      const next = priceUnified(rec, shippedIndex);
+      if (next.unpriced) lost.add(recordKey(rec));
+      else if (Math.abs(next.cost - now.cost) > 1e-12) repriced.add(recordKey(rec));
       continue;
     }
     if (before && JSON.stringify(before) === JSON.stringify(after)) continue;

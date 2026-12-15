@@ -636,6 +636,19 @@ test("typesafe parser reads Jev models with per-Mtok price and free output", () 
   });
 });
 
+test("MEC-E55: typesafe reads per-Mtok from the header order, and rejects a swapped pair", () => {
+  const swappedHeader = TYPESAFE_MD.replace("Price (per Btok / per Mtok)", "Price (per Mtok / per Btok)").replaceAll(
+    "$42 / $0.042",
+    "$0.042 / $42"
+  );
+  assert.equal(parseTypesafe(swappedHeader)["jev-1.14.0"].entry.pricing.flat.input, 0.042);
+  // Same swapped values under the ORIGINAL header would bill 1000x — must fail.
+  assert.throws(
+    () => parseTypesafe(TYPESAFE_MD.replaceAll("$42 / $0.042", "$0.042 / $42")),
+    /invalid price/
+  );
+});
+
 test("typesafe parser fails closed on missing section / anchor / price", () => {
   assert.throws(() => parseTypesafe("# no pricing"), /Current models/);
   assert.throws(() => parseTypesafe(TYPESAFE_MD.replace("jev-1.14.0", "jev-9.0.0")), /anchor model jev-1.14.0 missing/);
@@ -856,11 +869,78 @@ test("zai parser fails closed on layout drift / missing anchor / too few rows", 
   assert.throws(() => parseZai(tiny), /only 3 models \(<10\)/);
 });
 
+const zaiRow = (name, inp, cache, out) =>
+  `<tr><td>${name}</td><td>${inp}</td><td>${cache}</td><td>Limited-time Free</td><td>${out}</td></tr>`;
+const zaiTen = ({ inp = "USD 1.4", cache = "USD 0.26", out = "USD 4.4" } = {}) => {
+  const rows = [zaiRow("GLM-5.3", inp, cache, out)];
+  for (let i = 1; i < 10; i++) rows.push(zaiRow(`GLM-X${i}`, "USD 1", "USD 0.1", "USD 2"));
+  return `<table>${ZAI_HEADER}${rows.join("")}</table>`;
+};
+
+test("MEC-E61: zai parser accepts USD-prefixed prices", () => {
+  const models = parseZai(zaiTen());
+  assert.deepEqual(models["glm-5.3"].entry.pricing.flat, { input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 0 });
+});
+
+test("MEC-E60: zai parser fails closed on a duplicate model id", () => {
+  const dup = `<table>${ZAI_HEADER}${zaiRow("GLM-5.3", "$1", "$0.1", "$2")}${zaiRow("GLM-5.3", "$9", "$0.1", "$2")}</table>`;
+  assert.throws(() => parseZai(dup), /duplicate model id glm-5\.3/);
+});
+
+test("MEC-E61: zai parser rejects cacheRead above input", () => {
+  assert.throws(() => parseZai(zaiTen({ cache: "USD 99" })), /invalid prices for glm-5\.3/);
+});
+
 test("zai snapshot carries source and capturedAt", () => {
   const snap = snapZai(ZAI_HTML, "2026-10-24T11:47:24.986Z");
   assert.equal(snap.source, "zai-official");
   assert.equal(snap.capturedAt, "2026-10-24T11:47:24.986Z");
   assert.ok(snap.models["glm-5.3"]);
+});
+
+// ---------------------------------------------------------------------------
+// Meta — Model API markdown (Wonder / Spark / Ember sections)
+// ---------------------------------------------------------------------------
+
+const META_MD = `### Muse Wonder
+Model: \`muse-wonder-1.0\`
+| | Standard |
+| :- | :- |
+| Input | $1.00 |
+| Cached Input | $0.10 |
+| Output | $2.00 |
+
+### Muse Spark
+Models: \`muse-spark-1.1\`, \`muse-spark-1.2\`, \`muse-spark-1.3\`, \`muse-spark-1.4\`, \`muse-spark-1.5\`
+| | Contributor | Standard |
+| :- | :- | :- |
+| Input | $0.50 | $1.00 |
+| Cached Input | $0.05 | $0.10 |
+| Output | $1.00 | $2.00 |
+
+### Muse Ember
+Model: \`muse-ember-1.1\`
+| | Standard mode |
+| :- | :- |
+| Input | $1.00 |
+| Cached Input | $0.10 |
+| Output | $2.00 |
+
+| | Up to 256K tokens | Over 256K tokens |
+| :- | :- | :- |
+| Input | $1.00 | $2.00 |
+| Cached Input | $0.10 | $0.20 |
+| Output | $2.00 | $4.00 |
+`;
+
+test("MEC-E21: meta parser reads the Ember tier limit and flat id from the page", () => {
+  const models = parseMeta(META_MD);
+  assert.equal(models["muse-ember-1.1"].entry.pricing.flat.input, 1);
+  assert.equal(models["muse-ember"].entry.pricing.flat.tier.limit, 256000);
+  assert.equal(models["muse-ember-1.0"].entry.pricing.flat.tier.limit, 256000);
+  // A renamed flat Ember model on the page must not be emitted under the old
+  // hardcoded id: the anchor check fails closed instead.
+  assert.throws(() => parseMeta(META_MD.replace("muse-ember-1.1", "muse-ember-1.9")), /anchor model/);
 });
 
 // ---------------------------------------------------------------------------

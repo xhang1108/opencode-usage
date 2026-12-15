@@ -32,21 +32,42 @@
     return { ...mapper, ...query };
   }
 
+  const MAX_RETRIES = 4;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // MEC-E41: a single 429 used to abort the whole 365-day crawl. Honour
+  // Retry-After when present, else exponential backoff (1s, 2s, 4s, 8s
+  // capped at 60s), and retry 429/5xx a bounded number of times.
+  function retryDelayMs(res, attempt) {
+    const h = res && res.headers && typeof res.headers.get === "function" ? res.headers.get("retry-after") : null;
+    if (h) {
+      const secs = Number(h);
+      if (Number.isFinite(secs)) return Math.min(60000, Math.max(0, secs * 1000));
+      const when = Date.parse(h);
+      if (!Number.isNaN(when)) return Math.min(60000, Math.max(0, when - Date.now()));
+    }
+    return Math.min(60000, 1000 * Math.pow(2, attempt));
+  }
+
   async function fetchWindow(body) {
-    const res = await fetch("/api/frontend/v1/private/analytics-query", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch("/api/frontend/v1/private/analytics-query", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return res.json();
+      if ((res.status === 429 || res.status >= 500) && attempt < MAX_RETRIES) {
+        await sleep(retryDelayMs(res, attempt));
+        continue;
+      }
       let detail = "";
       try {
         detail = (await res.text()).slice(0, 200);
       } catch (e) {}
       throw new Error(`analytics-query ${res.status}${detail ? `: ${detail}` : ""}`);
     }
-    return res.json();
   }
 
   async function crawl(opts) {

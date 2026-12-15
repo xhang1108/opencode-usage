@@ -78,6 +78,29 @@ test("normalizeRecord drops non-numeric optional requests", () => {
   assert.equal(rec.requests, undefined);
 });
 
+test("MEC-B01: validateRecord rejects negative/Infinity token fields per-field", () => {
+  const ok = normalizeRecord({ source: "opencode", time: "2026-09-12T00:00:00Z", model: "m", input: 5 });
+  // Total is still > 0, but the negative field itself must be rejected.
+  assert.equal(validateRecord({ ...ok, input: -5, output: 10 }).reason, "bad-token:input");
+  assert.equal(validateRecord({ ...ok, input: Infinity }).reason, "bad-token:input");
+  // Through the normalize pipeline too: Infinity is preserved for validation,
+  // finite fractions are integerised.
+  const inf = normalizeRecord({ source: "opencode", time: "2026-09-12T00:00:00Z", model: "m", input: Infinity, output: 10 });
+  assert.equal(validateRecord(inf).reason, "bad-token:input");
+  const frac = normalizeRecord({ source: "opencode", time: "2026-09-12T00:00:00Z", model: "m", input: "10.6" });
+  assert.equal(frac.input, 11);
+});
+
+test("MEC-B02: fallback id covers reasoning/session identity fields", () => {
+  const base = { source: "opencode", time: "2026-09-12T12:00:00Z", model: "m", input: 100, output: 10 };
+  const a = normalizeRecord({ ...base, reasoning: 1, sessionID: "s1" });
+  const b = normalizeRecord({ ...base, reasoning: 2, sessionID: "s1" });
+  const c = normalizeRecord({ ...base, reasoning: 1, sessionID: "s2" });
+  assert.notEqual(a.id, b.id, "different reasoning must not collide");
+  assert.notEqual(a.id, c.id, "different session must not collide");
+  assert.equal(a.id, normalizeRecord({ ...base, reasoning: 1, sessionID: "s1" }).id, "same content stays stable");
+});
+
 test("validateRecord requires fields and at least one token > 0 (D4)", () => {
   const ok = normalizeRecord({ source: "opencode", time: "2026-09-12T00:00:00Z", model: "m", input: 5 });
   assert.equal(validateRecord(ok).ok, true);

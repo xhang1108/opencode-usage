@@ -30,7 +30,9 @@ function stripTags(s) {
 function money(cell) {
   const s = String(cell || "").trim();
   if (/free/i.test(s)) return 0;
-  const m = s.match(/\$\s*([0-9.]+)/);
+  // MEC-E61: accept a USD prefix/suffix as well as $. A "USD 1.20" cell used
+  // to parse as 0, zeroing that leg while the row still entered the snapshot.
+  const m = s.match(/(?:\$\s*|USD\s*)([0-9]+(?:\.[0-9]+)?)/i) || s.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:USD|\$)/i);
   return m ? Number(m[1]) : 0;
 }
 
@@ -90,6 +92,9 @@ export function parsePricingModels(html) {
 
       const id = canonicalModelName(label);
       if (!id) continue;
+      // MEC-E60: a duplicated model id must fail closed (mirrors the openai
+      // parser) instead of silently overwriting the earlier row's price.
+      if (out[id]) throw new Error(`Z.ai pricing: duplicate model id ${id}`);
       out[id] = {
         label,
         entry: {
@@ -108,7 +113,9 @@ export function parsePricingModels(html) {
 
   for (const [id, m] of Object.entries(out)) {
     const f = m.entry.pricing.flat;
-    if (!(f.input >= 0 && f.output >= 0 && f.cacheRead >= 0)) {
+    // MEC-E61: per-leg sanity. Paid token legs must be positive (a zeroed leg
+    // means the cell did not parse) and cached input cannot exceed input.
+    if (!(f.input > 0 && f.output > 0 && f.cacheRead >= 0 && f.cacheRead <= f.input)) {
       throw new Error(`Z.ai pricing: invalid prices for ${id}`);
     }
   }

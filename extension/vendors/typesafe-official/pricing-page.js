@@ -13,11 +13,18 @@ export const TYPESAFE_SOURCE = "typesafe-official";
 const MIN_MODELS = 1;
 const ANCHOR = "jev-1.14.0";
 
-function money(cell) {
-  // Matches "$42 / $0.042" or "\$42 / \$0.042" (escaped in markdown) and returns the per-Mtok value.
-  // The table shows "Price (per Btok / per Mtok)" so the second number is per-Mtok.
+// Matches "$42 / $0.042" (or escaped "\$42 / \$0.042") and returns both
+// numbers, or null. Which one is per-Mtok is decided by the Price header
+// order (MEC-E55) — assuming "Btok first" silently takes a 1000x-off price
+// if the page ever swaps the columns.
+function pricePair(cell) {
   const m = /\\?\$\s*([0-9.]+)\s*\/\s*\\?\$\s*([0-9.]+)/.exec(String(cell || ""));
-  if (m) return Number(m[2]); // per-Mtok is the second number
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+function money(cell, perMtokIdx) {
+  const pair = pricePair(cell);
+  if (pair) return pair[perMtokIdx - 1];
   const single = /\\?\$\s*([0-9.]+)/.exec(String(cell || ""));
   return single ? Number(single[1]) : 0;
 }
@@ -39,11 +46,18 @@ export function parsePricingModels(md) {
 
   // Find the Price row
   const lines = section.split("\n");
-  const priceRow = lines.find((l) => /Price\s*\(per Btok/.test(l));
+  const priceRow = lines.find((l) => /Price\s*\(per\s*(?:Btok|Mtok)/i.test(l));
   if (!priceRow) throw new Error("TypeSafe pricing: 'Price (per Btok / per Mtok)' row not found");
 
   const cells = priceRow.split("|").slice(1, -1).map((c) => c.trim());
   if (cells.length < 3) throw new Error("TypeSafe pricing: Price row has too few columns");
+  // MEC-E55: read the column order from the header itself instead of assuming
+  // "per Btok / per Mtok". An unrecognised header is layout drift — fail closed.
+  const headerLabel = cells[0] || "";
+  let perMtokIdx;
+  if (/per\s*Btok\s*\/\s*per\s*Mtok/i.test(headerLabel)) perMtokIdx = 2;
+  else if (/per\s*Mtok\s*\/\s*per\s*Btok/i.test(headerLabel)) perMtokIdx = 1;
+  else throw new Error(`TypeSafe pricing: cannot determine per-Btok/per-Mtok order from header "${headerLabel}"`);
 
   // Cells: ["", "Jev 1.14", "Jev 1.13"] — we need the model IDs from the Model ID row
   const idRow = lines.find((l) => /Model ID/.test(l));
@@ -57,8 +71,18 @@ export function parsePricingModels(md) {
   for (let i = 1; i < idCells.length; i++) {
     const id = idCells[i];
     if (!id) continue;
-    const price = money(cells[i]);
+    const price = money(cells[i], perMtokIdx);
     if (!(price > 0)) throw new Error(`TypeSafe pricing: invalid price for ${id}`);
+    // Secondary guard: per-Mtok must be far cheaper than per-Btok. A swapped
+    // pair under an unchanged header (or any value drift) trips this instead
+    // of entering the snapshot at 1000x.
+    const pair = pricePair(cells[i]);
+    if (pair) {
+      const perBtok = pair[perMtokIdx === 2 ? 0 : 1];
+      if (!(perBtok > 0) || !(price < perBtok)) {
+        throw new Error(`TypeSafe pricing: invalid price for ${id} (per-Mtok not below per-Btok)`);
+      }
+    }
 
     // Jev: input = $0.042/Mtok, output = 0 (free), no cache pricing published
     const entry = {

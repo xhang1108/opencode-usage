@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 
 import { unzip, unzipText, decodeText } from "../../extension/shared/zip.js";
+import { crc32 } from "../../extension/shared/zip-write.js";
 
-// Build a minimal ZIP in-memory (CRC left 0; the reader does not verify it).
+// Build a minimal ZIP in-memory (real CRCs written; the reader verifies them).
 function makeZip(files) {
   const local = [];
   const central = [];
@@ -19,6 +20,7 @@ function makeZip(files) {
     lh.writeUInt32LE(0x04034b50, 0);
     lh.writeUInt16LE(20, 4);
     lh.writeUInt16LE(method, 8);
+    lh.writeUInt32LE(crc32(raw), 14);
     lh.writeUInt32LE(comp.length, 18);
     lh.writeUInt32LE(raw.length, 22);
     lh.writeUInt16LE(name.length, 26);
@@ -29,6 +31,7 @@ function makeZip(files) {
     cd.writeUInt16LE(20, 4);
     cd.writeUInt16LE(20, 6);
     cd.writeUInt16LE(method, 10);
+    cd.writeUInt32LE(crc32(raw), 16);
     cd.writeUInt32LE(comp.length, 20);
     cd.writeUInt32LE(raw.length, 24);
     cd.writeUInt16LE(name.length, 28);
@@ -137,6 +140,27 @@ test("zipWrite output opens in a strict reader (valid CRC + sizes)", async () =>
   assert.equal(view.getUint32(0, true), 0x04034b50, "local header signature");
   assert.notEqual(view.getUint32(14, true), 0, "CRC must be real, not zero");
   assert.ok(view.getUint32(18, true) > 0, "compressed size must be real");
+});
+
+test("MEC-B10: unzip rejects a stored entry whose bytes fail CRC", async () => {
+  const buf = makeZip([{ name: "x.csv", data: "hello", store: true }]);
+  const at = buf.indexOf("hello");
+  assert.ok(at > 0);
+  buf.writeUInt8(0x48, at); // 'h' -> 'H': content no longer matches central CRC
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  await assert.rejects(() => unzip(ab), /CRC mismatch/);
+});
+
+test("MEC-B11: unzip rejects a corrupt central directory instead of returning partial files", async () => {
+  const buf = makeZip([
+    { name: "a.csv", data: "a", store: true },
+    { name: "b.csv", data: "b", store: true },
+  ]);
+  const cdAt = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  assert.ok(cdAt > 0);
+  buf.writeUInt8(0x09, cdAt + 3); // break the central-directory signature
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  await assert.rejects(() => unzip(ab), /central directory/);
 });
 
 test("crc32 matches the standard known answer", async () => {

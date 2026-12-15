@@ -141,6 +141,18 @@ test("a records-only CSV restores no spend; invalid spend rows are skipped", () 
   assert.equal(csvToSpendEntries(bad).length, 0);
 });
 
+test("MEC-B06: spend rows without createdAt restore with a stable id (no double-count on re-restore)", () => {
+  const csv = recordsToCSV([], [{ platform: "opencode", date: "2026-07-08", amountUSD: 5, note: "top-up" }]);
+  const first = csvToSpendEntries(csv);
+  const second = csvToSpendEntries(csv);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].id, second[0].id, "id must not depend on restore time");
+  assert.equal(first[0].createdAt, "2026-07-08T00:00:00.000Z");
+  const byId = new Map();
+  for (const e of [...first, ...second]) byId.set(e.id, e);
+  assert.equal([...byId.values()].reduce((s, e) => s + e.amountUSD, 0), 5);
+});
+
 test("recordsToCSVParts keeps every part under budget with a header each", () => {
   const recs = [];
   for (let i = 0; i < 200; i++) {

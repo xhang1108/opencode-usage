@@ -80,6 +80,17 @@ test("v2 heal preserves a __proto__ record id", () => {
   assert.equal(healed["__proto__"].model, "m");
 });
 
+test("MEC-B07: a corrupt record map does not advance the schema version and is backed up", () => {
+  const { version, applied, patch, errors } = planMigrations({ schemaVersion: 1, localImportData: "{bad json" });
+  assert.equal(version, 1, "failed heal must not stamp the new version");
+  assert.deepEqual(applied, []);
+  assert.equal(patch["localImportData.corrupt-backup"], "{bad json", "corrupt payload preserved under backup key");
+  assert.ok(!("localImportData" in patch), "corrupt map is never overwritten with a partial heal");
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].to, 2);
+  assert.deepEqual(errors[0].keys, ["localImportData"]);
+});
+
 test("v3 is a no-op marker: the bytes move in background, the stamp here", () => {
   assert.equal(STORAGE_SCHEMA_VERSION, 3);
   const { version, applied, patch } = planMigrations({ schemaVersion: 2 });

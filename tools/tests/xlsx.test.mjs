@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { parseXlsx, parseSharedStrings, parseSheetRows, colToIndex } from "../../extension/shared/xlsx.js";
+import { crc32 } from "../../extension/shared/zip-write.js";
 
-// Minimal ZIP writer (stored, no CRC) for the fixture.
+// Minimal ZIP writer (stored, real CRC) for the fixture.
 function makeZip(files) {
   const local = [];
   const central = [];
@@ -14,6 +15,7 @@ function makeZip(files) {
     const lh = Buffer.alloc(30);
     lh.writeUInt32LE(0x04034b50, 0);
     lh.writeUInt16LE(20, 4);
+    lh.writeUInt32LE(crc32(raw), 14);
     lh.writeUInt32LE(raw.length, 18);
     lh.writeUInt32LE(raw.length, 22);
     lh.writeUInt16LE(n.length, 26);
@@ -22,6 +24,7 @@ function makeZip(files) {
     cd.writeUInt32LE(0x02014b50, 0);
     cd.writeUInt16LE(20, 4);
     cd.writeUInt16LE(20, 6);
+    cd.writeUInt32LE(crc32(raw), 16);
     cd.writeUInt32LE(raw.length, 20);
     cd.writeUInt32LE(raw.length, 24);
     cd.writeUInt16LE(n.length, 28);
@@ -61,6 +64,14 @@ test("parseSharedStrings handles plain and rich text", () => {
 test("parseSheetRows resolves shared strings and numeric cells", () => {
   const rows = parseSheetRows(SHEET, parseSharedStrings(SHARED));
   assert.deepEqual(rows[1], ["2026-07-01", "deepseek-v4-flash", 100, 40, 25, 3]);
+});
+
+test("MEC-B09: a shared-string cell without <v> is empty, not sharedStrings[0]", () => {
+  const rows = parseSheetRows(
+    `<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"></c></row></sheetData></worksheet>`,
+    ["first", "second"]
+  );
+  assert.deepEqual(rows, [["second", ""]]);
 });
 
 test("parseXlsx reads workbook sheets via rels", async () => {

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  DEDUP_BUCKET_MS,
   fingerprintOf,
   reconcileFingerprint,
   recordFingerprints,
@@ -66,13 +67,44 @@ test("recordFingerprints covers both output encodings without an assumption", ()
 test("mergeRecords is N-way by id and idempotent", () => {
   const base = { a: rec({ id: "a" }) };
   const extra = { b: rec({ id: "b" }) };
-  const once = mergeRecords(base, extra);
+  const once = mergeRecords([base, extra]);
   assert.equal(Object.keys(once.merged).length, 2);
-  const twice = mergeRecords(once.merged, base, extra);
+  const twice = mergeRecords([once.merged, base, extra]);
   assert.equal(Object.keys(twice.merged).length, 2);
-  const override = mergeRecords({ a: rec({ id: "a" }) }, { a: rec({ id: "a", input: 9999 }) });
+  const override = mergeRecords([{ a: rec({ id: "a" }) }, { a: rec({ id: "a", input: 9999 }) }]);
   assert.equal(Object.keys(override.merged).length, 1);
   assert.equal(override.merged.a.input, 9999);
+});
+
+test("MEC-B03: mergeRecords validates, counts rejects, and takes source from caller context", () => {
+  const noSource = rec({ id: "x" });
+  delete noSource.source;
+  const res = mergeRecords(
+    [
+      { good: rec({ id: "good" }) },
+      {
+        badTime: rec({ id: "badTime", time: "nope" }),
+        neg: rec({ id: "neg", input: -5, output: 10 }),
+        noTokens: rec({ id: "noTokens", input: 0, output: 0 }),
+        noModel: { id: "noModel", source: "mimo", time: "2026-09-12T00:00:00Z", input: 1 },
+        ctx: noSource,
+        own: rec({ id: "own", source: "mimo" }),
+      },
+    ],
+    { sources: ["opencode", "mimo"] }
+  );
+  assert.deepEqual(Object.keys(res.merged).sort(), ["ctx", "good", "own"]);
+  assert.equal(res.rejected, 4);
+  assert.equal(res.merged.ctx.source, "mimo", "caller context fills a missing source, never the opencode default");
+  assert.equal(res.merged.own.source, "mimo", "a record's own source wins over context");
+});
+
+test("MEC-B05: buildFingerprintBuckets indexes the reconciled encoding too", () => {
+  const legacy = rec({ output: 200, reasoning: 30 }); // inclusive, no flag
+  const exclusiveFp = fingerprintOf(rec({ output: 170, reasoning: 30, outputExcludesReasoning: true }));
+  const b = Math.floor(new Date(legacy.time).getTime() / DEDUP_BUCKET_MS);
+  const buckets = buildFingerprintBuckets([legacy]);
+  assert.ok(buckets.has(`${exclusiveFp}@${b}`), "legacy row must bucket-match its exclusive crawl row");
 });
 
 test("buildFingerprintBuckets ignores records without a parseable time", () => {
@@ -93,6 +125,16 @@ test("hideDayAnchoredImportCopies hides a day-anchored import copy of a crawl re
   const { map, dropped } = hideDayAnchoredImportCopies(records);
   assert.equal(dropped, 1);
   assert.deepEqual(Object.keys(map), ["deepseek-official:crawl1"]);
+});
+
+test("MEC-B04: hideDayAnchoredImportCopies never hides across different days", () => {
+  const records = {
+    "deepseek-official:crawl-next-day": rec({ source: "deepseek-official", time: "2026-09-13T03:00:00Z", input: 500 }),
+    "deepseek-official:import-prev-day": rec({ source: "deepseek-official", time: "2026-09-12T00:00:00.000Z", input: 500 }),
+  };
+  const { map, dropped } = hideDayAnchoredImportCopies(records);
+  assert.equal(dropped, 0);
+  assert.deepEqual(Object.keys(map).sort(), Object.keys(records).sort());
 });
 
 test("hideDayAnchoredImportCopies keeps records when tokens or source differ", () => {

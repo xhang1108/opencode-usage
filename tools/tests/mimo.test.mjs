@@ -47,6 +47,17 @@ test("parseMimoSheets ignores sheets without Date/Model (Plugin sheet)", () => {
   assert.equal(parseMimoSheets([plugin]).length, 0);
 });
 
+test("MEC-E26: parseMimoSheets throws when a required token column is missing", () => {
+  const renamed = {
+    name: "Token plan usage detail",
+    rows: [
+      ["Date", "Model", "Input Hit Tokens", "Input Miss Tokens", "Request Count"],
+      ["2026-07-01", "deepseek-v4-flash", 10, 20, 1],
+    ],
+  };
+  assert.throws(() => parseMimoSheets([renamed]), /missing required column\(s\): output tokens/);
+});
+
 test("parseMimoSheets reads payg keys and ignores currency/amount columns", () => {
   const payg = {
     name: "Model usage detail",

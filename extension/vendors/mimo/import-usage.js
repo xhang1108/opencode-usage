@@ -77,6 +77,21 @@ export function parseMimoSheets(sheets) {
     const cOut = col("output tokens");
     const cReq = col("request count");
     const cKey = col("api key");
+    // MEC-E26: token columns are required. A missing column used to resolve to
+    // col=-1, so every token count became row[-1] = undefined -> 0 and the
+    // whole sheet imported as all-zero usage. Fail the import instead.
+    const missingCols = [
+      ["date", cDate],
+      ["model", cModel],
+      ["input miss tokens", cInMiss],
+      ["input hit tokens", cInHit],
+      ["output tokens", cOut],
+    ]
+      .filter(([, c]) => c === -1)
+      .map(([n]) => n);
+    if (missingCols.length > 0) {
+      throw new Error(`MiMo import: sheet "${sheet.name}" is missing required column(s): ${missingCols.join(", ")}`);
+    }
 
     for (let r = rowIndex + 1; r < sheet.rows.length; r++) {
       const row = sheet.rows[r] || [];

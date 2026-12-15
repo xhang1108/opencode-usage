@@ -50,7 +50,9 @@ export function parseSheetRows(xml, sharedStrings = []) {
       let value = "";
       if (type === "s") {
         const v = /<v>([\s\S]*?)<\/v>/.exec(inner);
-        value = sharedStrings[Number(v && v[1])] ?? "";
+        // MEC-B09: a shared-string cell without <v> (e.g. formula-only) is
+        // EMPTY. Number(null) is 0, which used to yield sharedStrings[0].
+        value = v ? sharedStrings[Number(v[1])] ?? "" : "";
       } else if (type === "inlineStr") {
         let s = "";
         for (const t of inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) s += unescapeXml(t[1]);

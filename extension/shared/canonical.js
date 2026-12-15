@@ -72,7 +72,12 @@ export function normalizeRecord(raw, { source } = {}) {
 
   for (const f of TOKEN_FIELDS) {
     const n = Number(rec[f]);
-    rec[f] = isNaN(n) ? 0 : n;
+    if (isNaN(n)) rec[f] = 0;
+    // Integerise finite token counts; preserve +/-Infinity (and negatives via
+    // rounding) so validateRecord can reject them per-field instead of the
+    // bad value silently entering totals (MEC-B01).
+    else if (Number.isFinite(n)) rec[f] = Math.round(n);
+    else rec[f] = n;
   }
   for (const f of OPTIONAL_NUMERIC_FIELDS) {
     if (rec[f] == null) {
@@ -88,7 +93,13 @@ export function normalizeRecord(raw, { source } = {}) {
     rec.id = makeId(
       rec.source,
       null,
-      [rec.source, rec.time, rec.model, rec.input, rec.output, rec.cacheRead].join("|")
+      // MEC-B02: the fallback must cover every identity/token field, or two
+      // records differing only in reasoning/session/key collide and overwrite.
+      [
+        rec.source, rec.time, rec.model, rec.provider, rec.workspaceID, rec.keyID,
+        rec.sessionID, rec.input, rec.output, rec.reasoning, rec.cacheRead,
+        rec.cacheWrite5m, rec.cacheWrite1h, rec.plan, rec.requests,
+      ].join("|")
     );
   }
   rec.v = rec.v || SCHEMA_VERSION;
@@ -102,6 +113,13 @@ export function validateRecord(rec) {
     if (rec[f] == null || rec[f] === "") return { ok: false, reason: `missing:${f}` };
   }
   if (isNaN(new Date(rec.time).getTime())) return { ok: false, reason: "bad-time" };
+  // MEC-B01: reject per-field. A summed check lets `input:-5, output:10` or
+  // `input:Infinity` through, corrupting every downstream total.
+  for (const f of TOKEN_FIELDS) {
+    if (rec[f] == null) continue;
+    const n = Number(rec[f]);
+    if (!Number.isFinite(n) || n < 0) return { ok: false, reason: `bad-token:${f}` };
+  }
   const tokens = TOKEN_FIELDS.reduce((s, f) => s + (Number(rec[f]) || 0), 0);
   if (tokens <= 0) return { ok: false, reason: "no-tokens" };
   return { ok: true };

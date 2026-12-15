@@ -133,9 +133,15 @@ export function parsePricingModels(md) {
   // --- Muse Ember ---
   const emberSec = section(text, "### Muse Ember");
   const emberTables = tables(emberSec);
-  // ember 1.1: table with a single "Standard mode" column
-  const ember11Table = emberTables.find((t) => t.header.some((c) => /standard/i.test(c)) && !t.header.some((c) => /up to 200k/i.test(c)));
-  const ember11Id = "muse-ember-1.1";
+  // ember 1.1: table with a single "Standard mode" column.
+  // MEC-E21: the model id is read from the page's own "Model:" line (same
+  // pattern as Muse Wonder above) instead of being hardcoded, so a page
+  // revision that renames the flat Ember model cannot silently re-label the
+  // new model's price with the old id. The anchor check below still fails
+  // closed if the expected generation is truly gone.
+  const ember11Table = emberTables.find((t) => t.header.some((c) => /standard/i.test(c)) && !t.header.some((c) => /up to/i.test(c)));
+  const ember11IdMatch = emberSec.match(/Model:\s*`([^`]+)`/);
+  const ember11Id = ember11IdMatch ? ember11IdMatch[1] : "muse-ember-1.1";
   if (ember11Table) {
     const stdCol = colIndex(ember11Table.header, /standard/i);
     const rm = rowsMap(ember11Table);
@@ -149,11 +155,15 @@ export function parsePricingModels(md) {
       };
     }
   }
-  // ember 1.0: tiered table
-  const ember10Table = emberTables.find((t) => t.header.some((c) => /up to 200k/i.test(c)));
+  // ember 1.0: tiered table. MEC-E21: column labels and the tier limit are
+  // read from the header ("Up to 256K tokens" / "Over 256K tokens") instead
+  // of hardcoding 200K, so a limit change on the page moves the tier with it.
+  const ember10Table = emberTables.find((t) => t.header.some((c) => /up to/i.test(c)) && t.header.some((c) => /over/i.test(c)));
   if (ember10Table) {
-    const lowCol = colIndex(ember10Table.header, /up to 200k/i);
-    const highCol = colIndex(ember10Table.header, /over 200k/i);
+    const lowCol = colIndex(ember10Table.header, /up to/i);
+    const highCol = colIndex(ember10Table.header, /over/i);
+    const limitMatch = /([\d.]+)\s*K/i.exec(`${ember10Table.header[lowCol] || ""} ${ember10Table.header[highCol] || ""}`);
+    const tierLimit = limitMatch ? Math.round(Number(limitMatch[1]) * 1000) : 200000;
     const rm = rowsMap(ember10Table);
     const lowCached = money((rm["cached input"] || [])[lowCol]);
     const lowInput = money((rm["input"] || [])[lowCol]);
@@ -166,7 +176,7 @@ export function parsePricingModels(md) {
         pricing: {
           flat: {
             tier: {
-              limit: 200000,
+              limit: tierLimit,
               low: { input: lowInput, output: lowOutput, cacheRead: lowCached, cacheWrite: 0 },
               high: { input: highInput, output: highOutput, cacheRead: highCached, cacheWrite: 0 },
             },

@@ -120,6 +120,20 @@ test("a non-positive costScale is unpriced, never silently divided by 1", () => 
   }
 });
 
+test("MEC-C02: corrupt/negative vendorCost is unpriced, never billed as $0 or negative priced", () => {
+  const pricing = { modelMap: {}, targets: {} };
+  for (const vendorCost of ["oops", -5, Infinity]) {
+    const out = priceWithConfig({ source: "opencode", model: "m", time: "2026-09-01T00:00:00Z", input: 1, vendorCost, costScale: 1 }, pricing);
+    assert.equal(out.unpriced, true, `vendorCost=${vendorCost}`);
+    assert.equal(out.cost, 0);
+    assert.equal(out.priceBasis, "invalid-vendor-cost");
+  }
+  // A genuine zero (free tier) stays priced at 0, not unpriced.
+  const zero = priceWithConfig({ source: "opencode", model: "m", time: "2026-09-01T00:00:00Z", input: 1, vendorCost: 0, costScale: 1 }, pricing);
+  assert.equal(zero.unpriced, false);
+  assert.equal(zero.cost, 0);
+});
+
 test("priceWithConfig bills 0 when vendorCost is missing (no rate-table estimate)", () => {
   const pricing = { modelMap: { "opencode:m1": "t1" }, targets: { t1: { rates: [VENDOR_RATE] } } };
   // opencode server sends `cost: null` on many records; there is nothing to

@@ -10,7 +10,7 @@
 
 import { normalizeRecord, validateRecord } from "./canonical.js";
 import { parseCSV, rowsToObjects, toCSV } from "./csv.js";
-import { normalizeSpendEntry, validateSpendEntry } from "./spend.js";
+import { normalizeSpendEntry, validateSpendEntry, isValidDate } from "./spend.js";
 
 export const SETTINGS_FORMAT = "opencode-usage-settings";
 export const SETTINGS_VERSION = 1;
@@ -185,6 +185,12 @@ export function csvToSpendEntries(text) {
   const out = [];
   for (const row of rowsToObjects(parseCSV(text))) {
     if (row.kind !== "spend") continue;
+    // MEC-B06: a spend row without createdAt must restore with a STABLE
+    // timestamp (derived from its date), or normalizeSpendEntry stamps the
+    // restore time and the derived id changes on every restore — repeated
+    // restores then add the same spend again instead of deduping by id.
+    const stableCreatedAt =
+      row.createdAt || (isValidDate(row.date) ? `${row.date}T00:00:00.000Z` : undefined);
     const entry = normalizeSpendEntry({
       id: row.id || undefined,
       platform: row.platform,
@@ -192,8 +198,8 @@ export function csvToSpendEntries(text) {
       date: row.date,
       amountUSD: row.amountUSD,
       note: row.note,
-      createdAt: row.createdAt || undefined,
-      updatedAt: row.updatedAt || undefined,
+      createdAt: stableCreatedAt,
+      updatedAt: row.updatedAt || stableCreatedAt,
       v: row.v ? Number(row.v) : undefined,
     });
     if (entry && validateSpendEntry(entry).ok) out.push(entry);

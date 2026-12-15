@@ -51,7 +51,13 @@ export function priceVendorCost(rec, pricing) {
     return { cost: 0, savings: 0, window: vendorWindow(rec, pricing), unpriced: true, targetId: null, priceBasis: "invalid-scale" };
   }
   const raw = Number(rec.vendorCost);
-  const cost = (Number.isFinite(raw) ? raw : 0) / scale;
+  // MEC-C02: a corrupt/negative vendor amount is NOT a $0 (or negative) priced
+  // record — surface it as unpriced so the dashboard prompts instead of
+  // silently billing the wrong total. A genuine 0 stays priced.
+  if (!Number.isFinite(raw) || raw < 0) {
+    return { cost: 0, savings: 0, window: vendorWindow(rec, pricing), unpriced: true, targetId: null, priceBasis: "invalid-vendor-cost" };
+  }
+  const cost = raw / scale;
   return { cost, savings: 0, window: vendorWindow(rec, pricing), unpriced: false, targetId: null, priceBasis: "vendor-reported" };
 }
 

@@ -315,12 +315,17 @@ const OR_ROW = {
   total_usage: 0.5,
 };
 
-function openrouterRoute({ truncateFirst = false } = {}) {
+function openrouterRoute({ truncateFirst = false, failFirst429 = false } = {}) {
   let truncate = truncateFirst;
+  let failed429 = false;
   const requests = [];
   const route = (req) => {
     const body = JSON.parse(req.body);
     requests.push(body);
+    if (failFirst429 && !failed429) {
+      failed429 = true;
+      return { status: 429, text: "rate limited" };
+    }
     const span = new Date(body.time_range.end) - new Date(body.time_range.start);
     const metadata = { truncated: false };
     if (truncate && span > 86400000) { metadata.truncated = true; truncate = false; }
@@ -348,6 +353,80 @@ test("openrouter: slices the range and streams mapped rows, reporting added", as
   assert.equal(data.records[0].cacheRead, 20);
   assert.equal(data.records[0].output, 40); // 50 completion - 10 reasoning
   assert.equal(data.records[0].reasoning, 10);
+});
+
+test("MEC-E41: openrouter retries a 429 window instead of aborting the crawl", async () => {
+  const { route, requests } = openrouterRoute({ failFirst429: true });
+  const b = bootContent("vendors/openrouter/content.js", {
+    route,
+    sendMessage: (msg) => (msg.type === "vendor-crawl-data" ? { added: 1 } : {}),
+  });
+  const { terminal } = await startVendor(b, { vendor: "openrouter", days: 1 });
+  assert.equal(terminal.type, "vendor-crawl-done");
+  assert.equal(requests.length, 2, "the 429 window is retried once and then succeeds");
+  assert.equal(terminal.records, 1);
+});
+
+// ==================================================================== opencode
+const OC_ROW = {
+  id: "r1",
+  category: "inference",
+  outcome: "succeeded",
+  startedAt: Date.UTC(2026, 8, 10),
+  model: "muse-test",
+  inputTokens: 100,
+  outputTokens: 50,
+  reasoningTokens: 10,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  cost: 0,
+};
+
+function opencodeRoute({ always409 = false } = {}) {
+  const requests = [];
+  let calls = 0;
+  const route = (req) => {
+    requests.push(req);
+    calls++;
+    if (always409 || calls === 1) {
+      return { status: 409, text: JSON.stringify({ _tag: "RequestLogCursorRestartRequired", message: "cursor expired" }) };
+    }
+    return { status: 200, text: JSON.stringify({ items: [OC_ROW], nextCursor: null, until: 123 }) };
+  };
+  return { route, requests };
+}
+
+function bootOpencode(route) {
+  return bootContent("vendors/opencode/api.js", {
+    route,
+    sendMessage: (msg) => (msg.type === "vendor-crawl-data" ? { added: 1 } : {}),
+    extra: {
+      window: {
+        location: { pathname: "/console/org_test" },
+        addEventListener() {},
+        postMessage() {},
+      },
+    },
+  });
+}
+
+test("MEC-R03: opencode restarts with a cleared cursor after a 409 instead of aborting", async () => {
+  const { route, requests } = opencodeRoute();
+  const b = bootOpencode(route);
+  const { terminal } = await startVendor(b, { vendor: "opencode", full: true });
+  assert.equal(terminal.type, "vendor-crawl-done");
+  assert.equal(requests.length, 2);
+  assert.ok(!/[?&]cursor=/.test(requests[1].url), "restart request carries no cursor");
+  assert.equal(b.sent.filter((m) => m.type === "vendor-crawl-data").length, 1);
+});
+
+test("MEC-R03: opencode gives up after bounded cursor restarts on a persistent 409", async () => {
+  const { route, requests } = opencodeRoute({ always409: true });
+  const b = bootOpencode(route);
+  const { terminal } = await startVendor(b, { vendor: "opencode", full: true });
+  assert.equal(terminal.type, "error");
+  assert.match(terminal.message, /cursor expired/i);
+  assert.equal(requests.length, 4, "initial attempt + 3 bounded restarts");
 });
 
 test("openrouter: dedupes ids that appear in more than one window", async () => {

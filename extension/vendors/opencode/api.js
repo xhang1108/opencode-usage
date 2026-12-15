@@ -26,6 +26,7 @@
   const PAGE_SIZE = 100; // server max (the query schema caps limit at 100)
   const MAX_PAGES = 10000; // guard against a bad cursor
   const MAX_RETRIES = 4; // on 429/503, honour Retry-After then retry
+  const MAX_CURSOR_RESTARTS = 3; // MEC-R03: bounded 409 cursor restarts per crawl
   const DELAY_MS = 0; // no fixed pacing; back off only when the server says so
   const RETENTION_MS = 30 * 864e5;
   const OVERLAP_MS = 864e5; // 1d overlap on incremental runs
@@ -111,7 +112,10 @@
         const tag = json && json._tag
           ? `${json._tag}${json.message ? `: ${json.message}` : ""}`
           : `HTTP ${res.status}`;
-        throw new Error(`opencode: usage request failed (${tag})`);
+        const err = new Error(`opencode: usage request failed (${tag})`);
+        err.status = res.status;
+        err.tag = (json && json._tag) || null;
+        throw err;
       }
       if (!json || !Array.isArray(json.items)) {
         const tag = json && json._tag
@@ -144,8 +148,27 @@
     let page = 0;
     let fetched = 0;
     let added = 0;
+    let restarts = 0;
     while (page < MAX_PAGES) {
-      const json = await fetchPage({ org, since: sinceMs, cursor, until });
+      let json;
+      try {
+        json = await fetchPage({ org, since: sinceMs, cursor, until });
+      } catch (e) {
+        // MEC-R03: 409 RequestLogCursorRestartRequired means the cursor/until
+        // pair expired. Clear both and restart the walk from the first page a
+        // bounded number of times (rows already streamed are deduped by id in
+        // the background) instead of aborting the whole crawl.
+        const isCursorRestart = e && e.status === 409 && (!e.tag || /cursor/i.test(e.tag));
+        if (isCursorRestart && restarts < MAX_CURSOR_RESTARTS) {
+          restarts++;
+          cursor = null;
+          until = null;
+          notify({ type: "progress", message: `Cursor expired (HTTP 409) — restarting sync (attempt ${restarts}/${MAX_CURSOR_RESTARTS})` });
+          clog(`page ${page}: cursor expired (409) — restarting walk, attempt ${restarts}`);
+          continue;
+        }
+        throw e;
+      }
       const rows = json.items || [];
       const recs = mapper.mapUsageRows(rows);
       if (recs.length > 0) {

@@ -33,24 +33,29 @@ export function safeSourceName(name) {
   return s;
 }
 
-export async function extractPreset(sourceName) {
-  const name = safeSourceName(sourceName || "opencode");
-  const sourcePath = resolve(vendorsRoot, name, "rates.source.json");
-  const outPath = resolve(vendorsRoot, name, "rates.preset.json");
-
-  const { makeTargetId } = await import(pathToFileURL(resolve(root, "extension/dashboard/core/pricing-config.js")).href);
-
-  const source = JSON.parse(readFileSync(sourcePath, "utf8"));
-  const src = source.source || name;
-
+// Pure core of extractPreset (exported for tests): source JSON -> preset.
+// MEC-F15: malformed rules are counted and fail the build, and a source that
+// yields zero targets fails closed — a silently skipped rule or an empty
+// preset must never overwrite a good shipped preset.
+export function presetFromSource(source, fallbackName, makeTargetId) {
+  const src = (source && source.source) || fallbackName;
   const modelMap = {};
   const targets = {};
   const used = {};
+  const malformed = [];
   // Free variants never cost anything; force a single zero rate so a mistaken
   // nonzero source entry can't price them (matches the vendor-reported 0).
   const zeroRate = () => ({ from: null, pricing: { flat: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } });
-  for (const rule of source.models || []) {
-    if (!rule || !rule.model || !Array.isArray(rule.rates) || rule.rates.length === 0) continue;
+  const rules = Array.isArray(source && source.models) ? source.models : [];
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (!rule || !rule.model || !Array.isArray(rule.rates) || rule.rates.length === 0) {
+      malformed.push(
+        `rule ${i + 1} (${(rule && (rule.model || rule.label)) || "unnamed"}): ` +
+          (!rule || !rule.model ? "missing model" : "missing/empty rates")
+      );
+      continue;
+    }
     // beam-free is billed at the hosted rate (not actually free in this preset),
   // so it must not be forced to a zero rate.
   const isFree = /-free$/.test(rule.model) && rule.model !== "beam-free";
@@ -65,7 +70,27 @@ export async function extractPreset(sourceName) {
     };
   }
 
-  const preset = { presetVersion: 2, source: src, modelMap, targets };
+  if (malformed.length > 0) {
+    throw new Error(
+      `extract-preset: ${malformed.length} malformed rule(s) in source "${src}" (fail-closed): ${malformed.slice(0, 5).join("; ")}`
+    );
+  }
+  if (Object.keys(targets).length === 0) {
+    throw new Error(`extract-preset: source "${src}" produced zero targets (fail-closed, refusing to write an empty preset)`);
+  }
+
+  return { presetVersion: 2, source: src, modelMap, targets };
+}
+
+export async function extractPreset(sourceName) {
+  const name = safeSourceName(sourceName || "opencode");
+  const sourcePath = resolve(vendorsRoot, name, "rates.source.json");
+  const outPath = resolve(vendorsRoot, name, "rates.preset.json");
+
+  const { makeTargetId } = await import(pathToFileURL(resolve(root, "extension/dashboard/core/pricing-config.js")).href);
+
+  const source = JSON.parse(readFileSync(sourcePath, "utf8"));
+  const preset = presetFromSource(source, name, makeTargetId);
 
   const check = validatePreset(preset);
   if (!check.ok) {
@@ -73,12 +98,16 @@ export async function extractPreset(sourceName) {
   }
 
   writeFileSync(outPath, JSON.stringify(preset, null, 2) + "\n");
-  return { outPath, targets: Object.keys(targets).length, modelMap: Object.keys(modelMap).length };
+  return { outPath, targets: Object.keys(preset.targets).length, modelMap: Object.keys(preset.modelMap).length };
 }
 
 const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
   const argIndex = process.argv.indexOf("--source");
+  if (argIndex !== -1 && (!process.argv[argIndex + 1] || process.argv[argIndex + 1].startsWith("--"))) {
+    console.error("usage: node tools/extract-preset.mjs [--source <name>]");
+    process.exit(2);
+  }
   const sourceName = argIndex !== -1 ? process.argv[argIndex + 1] : "opencode";
   try {
     const out = await extractPreset(sourceName);

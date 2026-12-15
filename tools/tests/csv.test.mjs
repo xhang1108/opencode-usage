@@ -44,6 +44,10 @@ test("rowsToObjects maps header to values and skips blank lines", () => {
   assert.deepEqual(objs, [{ model: "m1", amount: "10" }]);
 });
 
+test("MEC-B08: parseCSV rejects an unterminated quoted field at EOF", () => {
+  assert.throws(() => parseCSV('a,b\n"unterminated,2\n'), /unterminated quoted field/);
+});
+
 test("toCSV neutralizes formula-leading text but keeps numeric values intact", () => {
   const text = toCSV([["=cmd", "-12.5", "-.5", "+.5", "+1.", "-1e3", "+1_000", "@x", "plain"]]);
   assert.deepEqual(parseCSV(text)[0], ["'=cmd", "-12.5", "-.5", "+.5", "+1.", "-1e3", "'+1_000", "'@x", "plain"]);

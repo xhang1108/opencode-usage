@@ -39,6 +39,9 @@ export function parseCSV(text) {
       field += c;
     }
   }
+  // MEC-B08: EOF inside an open quote means the file was truncated mid-field;
+  // accepting it as a final row silently imports partial data.
+  if (inQuotes) throw new Error("unterminated quoted field in CSV (truncated file?)");
   if (field.length > 0 || row.length > 0) {
     row.push(field);
     rows.push(row);

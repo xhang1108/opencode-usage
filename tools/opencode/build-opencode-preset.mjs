@@ -82,6 +82,20 @@ export function toISO(mmddyyyy, hhmmss) {
   return `${yr}-${mo.padStart(2, "0")}-${da.padStart(2, "0")}T${hhmmss}.000Z`;
 }
 
+// MEC-F01: crawl headers now carry invariant UTC ISO
+// ("=== <sha> 2026-01-01T01:00:00Z  msg ==="); legacy headers
+// ("=== <sha> 1/1/2026 01:00:00  msg ===") are still accepted. Both parse to
+// the same canonical .000Z instant so all three ends agree on one timestamp.
+export function commitDateFromHeader(line) {
+  const iso = /^=== \S+\s+(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)(?:\s|$)/.exec(String(line));
+  if (iso) {
+    const d = new Date(iso[1]);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  const legacy = /^=== \S+\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2}) /.exec(String(line));
+  return legacy ? toISO(legacy[1], legacy[2]) : null;
+}
+
 // Build a rates timeline per id.
 export function buildRates(list, withdrawnDates = []) {
   const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
@@ -112,6 +126,14 @@ export function buildRates(list, withdrawnDates = []) {
           },
         },
       });
+    } else if (Boolean(variants.tierLow) !== Boolean(variants.tierHigh)) {
+      // MEC-F04: an orphan tier (only the low or only the high side listed on
+      // this date) used to fall through to `flat: { ...undefined }` = {} —
+      // an empty price table that validated and billed $0. Fail closed:
+      // a partial crawl must stop the build, never ship an empty table.
+      throw new Error(
+        `orphan tier row on ${date}: tierLow=${Boolean(variants.tierLow)} tierHigh=${Boolean(variants.tierHigh)} (both sides must be listed)`
+      );
     } else if (variants.peak && variants.offpeak) {
       rates.push({
         from,
@@ -166,10 +188,10 @@ export function buildPreset(crawlText, existingPreset) {
   }
 
   for (const l of lines) {
-    const h = l.match(/^=== \S+\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2}) /);
-    if (h) {
+    const headerDate = commitDateFromHeader(l);
+    if (headerDate) {
       flushCommit();
-      curDate = toISO(h[1], h[2]);
+      curDate = headerDate;
       continue;
     }
     if (!/^[+-]/.test(l)) continue;
