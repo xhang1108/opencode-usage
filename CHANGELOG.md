@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.1 - 2026-12-15
+
+Hardening release: corrupt or truncated data now fails loudly instead of silently mis-pricing or double-counting, concurrent syncs can no longer lose batches, and the daily price pipeline reports failures instead of false success. No storage migration is required; existing records and old backups remain readable.
+
+### Fixed
+
+- **Data integrity.** Negative or infinite token fields are rejected per-field instead of entering totals. Fallback record ids now cover reasoning/session/key fields (no more collision overwrites), spend ids no longer change on every restore (re-restoring a backup no longer re-adds the same spend), and a corrupt stored record map no longer marks the schema migration complete. Day-anchored import copies are only hidden against crawl rows from the same day, and rows stored under the legacy inclusive-output encoding now match their crawl rows instead of double-counting.
+- **Imports reject damaged files instead of partially applying them.** Unterminated CSV quotes, XLSX shared-string cells without a value, and ZIP entries failing CRC or with a corrupt central directory are now errors. ZIP fixtures in tests now carry real CRCs.
+- **Pricing guards fail closed.** A corrupt or negative vendor-reported amount is unpriced instead of billed as $0 (or a negative price); an empty flat rate table no longer validates; price-list drift detection follows fingerprint/alias resolution to the shipped list; rows listing only one side of a token-threshold price pair fail the opencode preset build instead of emitting an empty table, and malformed extract-preset rules fail the build instead of being skipped. "Reset to preset" in Settings now refuses to overwrite your price list when the shipped preset fails to load, and backs up the current list before a successful reset.
+- **Vendor parsers fail closed on layout drift.** Z.ai: duplicate model ids throw, `USD`-prefixed prices parse, and `cacheRead > input` is rejected per model. TypeSafe reads the per-Mtok column from the header order (with a sanity check against swapped pairs). Meta reads the Ember model id and its context threshold from the page. MiMo imports throw when a required token column is missing instead of importing all-zero rows. OpenRouter retries 429/5xx windows with `Retry-After` backoff instead of aborting the 365-day crawl, and the opencode sync restarts a bounded number of times with a cleared cursor when the server returns 409.
+- **Concurrent syncs cannot lose batches.** Crawl/local writes to each store are serialized per store, and the auto-sync tab id is persisted so a service-worker restart no longer leaks opened Console tabs.
+- **Price pipeline honesty.** Crawl commit headers are written as invariant UTC ISO (the cursor no longer drifts by hours from culture-formatted local times), a failed commit fetch stops the run with a non-zero exit instead of being skipped forever, and the manifest `--check` is line-ending-insensitive.
+- **UI robustness.** Popup load failures now show an error instead of freezing on the placeholder (with sequence-guarded status reloads and a trailing-edge throttle); the time reminder follows rate-config changes, renders `NO RATES` for a null window list instead of crashing, and rebuilds its timeline once per hour instead of every second; aggregated and single-model daily tables sort independently; the heatmap no longer produces NaN opacity when the maximum is zero; the import picker accepts `.zip` backup files; a failed backup export surfaces an alert.
+
+### Security
+
+- The Groq session-JWT read and the crawl-completion message are now bound to their vendor sender (like crawl data already was), and crawl-done counts must be non-negative numbers.
+- Update-banner links are restricted to this repository's releases pages.
+- Parser modules loaded by the price-watch tools are allowlisted to the declared vendor parsers, and the probe tool no longer prints credentialed response snippets.
+
+### Changed
+
+- **Developer-facing tools and CI are stricter.** GitHub Actions are pinned by commit SHA, CI runs with least-privilege permissions, a timeout and concurrency cancellation, and the Node version is pinned via `.nvmrc`. Release builds run the test suite first, fail when the CHANGELOG section is missing, exclude `.env*` files from the zip, include `LICENSE`, and ship a `.sha256` alongside the archive. Backfill, probe and cost-gap verification now exit non-zero on real failures (including "no records matched") instead of reporting false success.
+
 ## 1.9.0 - 2026-12-02
 
 This is a major update: the price list is now versioned and can be refreshed from GitHub without reinstalling the extension, and many previously unpriced models now have prices.
