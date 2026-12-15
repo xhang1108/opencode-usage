@@ -392,6 +392,88 @@ test("crawl data from a page outside the vendor origin is rejected", async () =>
   assert.match(res.error, /forbidden source/);
 });
 
+test("MEC-A01: groq-read-jwt requires a Groq sender", async () => {
+  const evil = { id: "test", url: "https://evil.example/", tab: { id: 1, url: "https://evil.example/" } };
+  const bad = await send({ type: "groq-read-jwt" }, evil);
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /forbidden/);
+
+  const groq = { id: "test", url: "https://console.groq.com/settings", tab: { id: 2, url: "https://console.groq.com/settings" } };
+  const good = await send({ type: "groq-read-jwt" }, groq);
+  assert.equal(good.ok, true, JSON.stringify(good));
+});
+
+test("MEC-A23: an unknown message type gets the standard error response", async () => {
+  const res = await send({ type: "definitely-unknown-type" });
+  assert.equal(res.ok, false);
+  assert.match(res.error, /unknown message type/);
+});
+
+test("MEC-A22: a rejecting badge promise does not break message handling", async () => {
+  const origSetText = stub.chrome.action.setBadgeText;
+  stub.chrome.action.setBadgeText = async () => { throw new Error("badge unavailable"); };
+  try {
+    const sender = { id: "test", url: "https://opencode.ai/console", tab: { id: 1, url: "https://opencode.ai/console" } };
+    const res = await send({ type: "crawl-start", workspace: "w" }, sender);
+    assert.equal(res.ok, true, JSON.stringify(res));
+  } finally {
+    stub.chrome.action.setBadgeText = origSetText;
+  }
+});
+
+test("MEC-A03: concurrent crawl batches for one source do not lose updates", async () => {
+  const vendorSender = {
+    id: "test",
+    url: "https://opencode.ai/console",
+    tab: { id: 1, url: "https://opencode.ai/console" },
+  };
+  const p1 = send({ type: "vendor-crawl-data", source: "opencode", records: [record("opencode:a1", "m-a")] }, vendorSender);
+  const p2 = send({ type: "vendor-crawl-data", source: "opencode", records: [record("opencode:a2", "m-a")] }, vendorSender);
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.ok, true, JSON.stringify(r1));
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+
+  const db = await send({ type: "get-database" });
+  const vendor = db.stores.find((s) => s.key === "vendor:opencode");
+  const ids = vendor.rows.map((r) => r.id);
+  assert.ok(ids.includes("opencode:a1"), "first concurrent batch must survive");
+  assert.ok(ids.includes("opencode:a2"), "second concurrent batch must survive");
+});
+
+test("MEC-A02: auto-sync tab id persists in storage and is removed on completion", async () => {
+  stub.store.set("autoSyncEnabled", true);
+  const removed = [];
+  const origCreate = stub.chrome.tabs.create;
+  const origGet = stub.chrome.tabs.get;
+  const origRemove = stub.chrome.tabs.remove;
+  const origSendMessage = stub.chrome.tabs.sendMessage;
+  let crawlStarted = false;
+  stub.chrome.tabs.create = async () => ({ id: 41, url: "https://opencode.ai/console" });
+  stub.chrome.tabs.get = async () => ({ id: 41, url: "https://opencode.ai/console/org_x" });
+  stub.chrome.tabs.remove = (id) => { removed.push(id); };
+  stub.chrome.tabs.sendMessage = async () => { crawlStarted = true; return { ok: true }; };
+  try {
+    await Promise.allSettled(stub.listeners.alarm.map((fn) => fn({ name: "auto-sync" })));
+    for (let i = 0; i < 200 && stub.store.get("autoSyncTabId") !== 41; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(stub.store.get("autoSyncTabId"), 41, "tab id must be persisted, not only in service-worker memory");
+
+    await send({ type: "vendor-crawl-done", source: "opencode", newRecords: 0 });
+    for (let i = 0; i < 100 && !removed.includes(41); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(removed.includes(41), "completion must close the persisted auto-sync tab");
+    assert.equal(stub.store.get("autoSyncTabId"), undefined, "persisted tab id is cleared on close");
+    // Let runAutoSync's redirect-wait loop finish (it ends by messaging the
+    // tab) before restoring tabs.get — restoring early would strand the loop
+    // polling a stub tab that never reaches a Console URL.
+    for (let i = 0; i < 200 && !crawlStarted; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(crawlStarted, "auto-sync should message the opened tab");
+  } finally {
+    stub.chrome.tabs.create = origCreate;
+    stub.chrome.tabs.get = origGet;
+    stub.chrome.tabs.remove = origRemove;
+    stub.chrome.tabs.sendMessage = origSendMessage;
+  }
+});
+
 test("an extension page opened in a tab can still read the database", async () => {
   stub.store.set(KEY_LOCAL, JSON.stringify({ msg_existing: record("msg_existing", "m-a") }));
   const pageSender = {
@@ -419,6 +501,23 @@ test("a vendor content script can write crawl data", async () => {
 
   assert.equal(res.ok, true, JSON.stringify(res));
   assert.equal(res.stored, 0, "an empty batch stores nothing but is accepted");
+});
+
+test("MEC-A04: vendor-crawl-done requires its vendor sender and numeric counts", async () => {
+  const evil = { id: "test", url: "https://evil.example/", tab: { id: 1, url: "https://evil.example/" } };
+  const forged = await send({ type: "vendor-crawl-done", source: "opencode", newRecords: 99 }, evil);
+  assert.equal(forged.ok, false);
+  assert.match(forged.error, /forbidden source/);
+  assert.equal(stub.store.get("crawlState"), undefined, "a forged done must not write crawl state");
+
+  const vendorSender = {
+    id: "test",
+    url: "https://opencode.ai/console",
+    tab: { id: 1, url: "https://opencode.ai/console" },
+  };
+  const badCount = await send({ type: "vendor-crawl-done", source: "opencode", newRecords: "oops" }, vendorSender);
+  assert.equal(badCount.ok, false);
+  assert.match(badCount.error, /invalid newRecords/);
 });
 
 test("vendor-crawl-done with failures records a partial warning", async () => {

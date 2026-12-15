@@ -91,6 +91,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ ok: false, error: `forbidden source: ${msg.source}` });
     return;
   }
+  // MEC-A01: the Groq session JWT is credential material — only the Groq
+  // content script (or an extension page) may read it, exactly like crawl data.
+  if (msg.type === "groq-read-jwt" && !senderMatchesSource("groq-official", sender)) {
+    sendResponse({ ok: false, error: "forbidden source: groq-official" });
+    return;
+  }
+  // MEC-A04: crawl completion is also bound to its vendor origin — a forged
+  // "done" from another site must not clear the running state or fabricate
+  // counts. (Numeric fields are validated inside the handler.)
+  if (msg.type === "vendor-crawl-done" && !senderMatchesSource(msg.source, sender)) {
+    sendResponse({ ok: false, error: `forbidden source: ${msg.source}` });
+    return;
+  }
 
   switch (msg.type) {
     case "crawl-start": {
@@ -245,28 +258,44 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .then(sendResponse)
         .catch((e) => sendResponse({ ok: false, error: String(e.message || e) }));
       return true;
+
+    // MEC-A23: unknown types get the standard {ok:false,error} contract
+    // instead of silence (the caller would hang waiting for a response).
+    default:
+      sendResponse({ ok: false, error: `unknown message type: ${msg.type}` });
+      break;
   }
 });
 
+// MEC-A22: MV3 chrome.* calls return promises; a synchronous try/catch does
+// not intercept their rejections (they surfaced as unhandled rejections and
+// the badge/notification silently failed). Swallow async failures here —
+// these are cosmetic signals, never worth breaking the message flow.
+function swallow(p) {
+  try {
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch (e) {}
+}
+
 function setBadge(sender, text, color) {
   // Global badge so it's visible even when the sync tab isn't active / popup just closed
-  try { chrome.action.setBadgeText({ text }); } catch (e) {}
-  try { chrome.action.setBadgeBackgroundColor({ color }); } catch (e) {}
+  swallow(chrome.action.setBadgeText({ text }));
+  swallow(chrome.action.setBadgeBackgroundColor({ color }));
   const tabId = sender && sender.tab && sender.tab.id;
   if (tabId === undefined || tabId === null) return;
-  chrome.action.setBadgeText({ tabId, text });
-  chrome.action.setBadgeBackgroundColor({ tabId, color });
+  swallow(chrome.action.setBadgeText({ tabId, text }));
+  swallow(chrome.action.setBadgeBackgroundColor({ tabId, color }));
 }
 
 function notifyCrawl(title, message) {
-  try {
+  swallow(
     chrome.notifications.create({
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon128.png"),
       title,
       message,
-    });
-  } catch (e) {}
+    })
+  );
 }
 
 // Wait for a tab to finish loading (status "complete"). A freshly opened vendor
@@ -413,35 +442,69 @@ async function newestStoredTime(source) {
   return newestTime(...maps);
 }
 
+// MEC-A03: per-base async mutex. Record stores are read-modify-write over
+// chrome.storage; two concurrent writers (e.g. streamed crawl batches) used
+// to read the same snapshot and the later write silently dropped the earlier
+// batch (lost update). Writers now serialize per base key; multi-base
+// writers acquire in a fixed sorted order so they cannot deadlock.
+const baseLocks = new Map();
+function withBaseLock(base, fn) {
+  const prev = baseLocks.get(base) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  const chain = prev.then(() => current);
+  baseLocks.set(base, chain);
+  return prev.then(fn).finally(() => {
+    release();
+    if (baseLocks.get(base) === chain) baseLocks.delete(base);
+  });
+}
+function withBaseLocks(bases, fn) {
+  const ordered = [...new Set(bases)].sort();
+  const run = (i) => (i >= ordered.length ? fn() : withBaseLock(ordered[i], () => run(i + 1)));
+  return run(0);
+}
+
 async function handleVendorCrawlData(msg) {
   const source = msg && msg.source;
   if (!(await getVendorImportSources()).includes(source)) return { ok: false, error: `Unknown source: ${source}` };
   const records = msg && msg.records;
   if (!Array.isArray(records) || records.length === 0) return { ok: true, stored: 0 };
 
-  const map = await getVendorImportMap(source);
-  let added = 0;
-  for (const rec of records) {
-    if (!rec || typeof rec !== "object" || !rec.id || !rec.model) continue;
-    if (!Object.hasOwn(map, rec.id)) added++;
-    putRecord(map, rec.id, rec);
-  }
-  const count = Object.keys(map).length;
-  try {
-    await writeBaseMap(`${source}ImportData`, map, {
-      key: `${source}ImportMeta`,
-      value: { count, updatedAt: Date.now() },
-    });
-  } catch (e) {
-    return { ok: false, error: `Storage quota exceeded - cannot keep ${count} ${source} records (${e.message || e})` };
-  }
-  return { ok: true, stored: records.length, added, count };
+  return withBaseLock(`${source}ImportData`, async () => {
+    const map = await getVendorImportMap(source);
+    let added = 0;
+    for (const rec of records) {
+      if (!rec || typeof rec !== "object" || !rec.id || !rec.model) continue;
+      if (!Object.hasOwn(map, rec.id)) added++;
+      putRecord(map, rec.id, rec);
+    }
+    const count = Object.keys(map).length;
+    try {
+      await writeBaseMap(`${source}ImportData`, map, {
+        key: `${source}ImportMeta`,
+        value: { count, updatedAt: Date.now() },
+      });
+    } catch (e) {
+      return { ok: false, error: `Storage quota exceeded - cannot keep ${count} ${source} records (${e.message || e})` };
+    }
+    return { ok: true, stored: records.length, added, count };
+  });
 }
 
 async function handleVendorCrawlDone(msg) {
   const source = msg && msg.source;
-  const newRecords = (msg && msg.newRecords) || 0;
-  const failures = (msg && msg.failures) || 0;
+  // MEC-A04: counts are untrusted input — a non-numeric/negative value must
+  // be rejected instead of flowing into lastSyncCount/notifications as NaN.
+  let newRecords = 0;
+  let failures = 0;
+  for (const [field, apply] of [["newRecords", (v) => { newRecords = v; }], ["failures", (v) => { failures = v; }]]) {
+    const raw = msg && msg[field];
+    if (raw == null) continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return { ok: false, error: `invalid ${field}: ${raw}` };
+    apply(Math.trunc(n));
+  }
   if (source === "opencode") closeAutoSyncTab();
   try {
     chrome.action.setBadgeText({ text: "" });
@@ -488,8 +551,11 @@ async function handleVendorCrawlDone(msg) {
 async function handleClearVendorData(msg) {
   const source = msg && msg.source;
   if (!(await getVendorImportSources()).includes(source)) return { ok: false, error: `Unknown source: ${source}` };
-  const removed = Object.keys(await getVendorImportMap(source)).length;
-  await clearBaseMap(`${source}ImportData`, [`${source}ImportMeta`]);
+  let removed = 0;
+  await withBaseLock(`${source}ImportData`, async () => {
+    removed = Object.keys(await getVendorImportMap(source)).length;
+    await clearBaseMap(`${source}ImportData`, [`${source}ImportMeta`]);
+  });
   let total = 0;
   try {
     const res = await sendDashboardData();
@@ -590,6 +656,10 @@ async function handleRemoveRecords(msg) {
   const ids = Array.isArray(msg && msg.ids) ? msg.ids.filter(Boolean) : [];
   if (ids.length === 0) return { ok: false, error: "No record ids given" };
 
+  // MEC-A03: serialize the whole read-modify-write (both stores for opencode)
+  // so a concurrent crawl batch cannot resurrect records being removed.
+  const bases = source === "opencode" ? ["localImportData", "opencodeImportData"] : [`${source}ImportData`];
+  return withBaseLocks(bases, async () => {
   let removed = 0;
   // opencode has two stores: the local SQLite import and the API vendor store.
   if (source === "opencode") {
@@ -627,6 +697,7 @@ async function handleRemoveRecords(msg) {
   } catch (e) {}
   await chrome.storage.local.set({ totalRecords: total });
   return { ok: true, source, removed, total };
+  });
 }
 
 // Records now live in chrome.storage (opencodeImportData + localImportData), so
@@ -964,9 +1035,14 @@ function normalizeImportPayload(data) {
 }
 
 async function handleClearLocal() {
-  const localMap = await getLocalImportMap();
-  const cleared = Object.keys(localMap).length;
-  await clearBaseMap("localImportData", ["localImportMeta"]);
+  // MEC-A03: count+clear under the local base lock so a concurrent import
+  // cannot write records that this clear then silently drops (or vice versa).
+  let cleared = 0;
+  await withBaseLock("localImportData", async () => {
+    const localMap = await getLocalImportMap();
+    cleared = Object.keys(localMap).length;
+    await clearBaseMap("localImportData", ["localImportMeta"]);
+  });
   fpCache = { key: null, buckets: null }; // drop cached fingerprints with the data
   const res = await sendDashboardData();
   return { ok: true, cleared, total: res.count || 0 };
@@ -1047,29 +1123,48 @@ async function handleLocalImport(msg) {
   } catch (e) {
     return { ok: false, error: `Invalid JSON: ${e.message}` };
   }
-  const existing = await getLocalImportMap();
-  const existingVendor = await getVendorImportMap("opencode");
-  const validIncoming = Object.values(incoming).filter((rec) => rec && typeof rec === "object" && rec.model);
-  if (validIncoming.length === 0) return { ok: false, error: "No valid records found in file" };
-  // Upsert: duplicates merge into the stored record (filling schema gaps) and
-  // are not imported again; only genuinely new records are kept.
-  const { keep, duplicates, filled, vendorChanged } = reconcileOpencodeImport(incoming, existing, existingVendor);
-  const { merged: nextLocal, added } = mergeRecords(existing, keep);
-  const totalLocal = Object.keys(nextLocal).length;
-  try {
-    await writeBaseMap("localImportData", nextLocal, {
-      key: "localImportMeta",
-      value: { count: totalLocal, updatedAt: Date.now() },
-    });
-    if (vendorChanged) {
-      await writeBaseMap("opencodeImportData", existingVendor, {
-        key: "opencodeImportMeta",
-        value: { count: Object.keys(existingVendor).length, updatedAt: Date.now() },
+  // MEC-A03: the reconcile reads BOTH stores and writes both; hold both base
+  // locks (fixed order) across the whole read-modify-write so a concurrent
+  // crawl batch or clear cannot interleave and lose records. The snapshot
+  // rebuild below stays outside the lock (it only reads).
+  let keep = {};
+  let duplicates = 0;
+  let filled = 0;
+  let added = 0;
+  let totalLocal = 0;
+  let nextLocal = {};
+  const importError = await withBaseLocks(["localImportData", "opencodeImportData"], async () => {
+    const existing = await getLocalImportMap();
+    const existingVendor = await getVendorImportMap("opencode");
+    const validIncoming = Object.values(incoming).filter((rec) => rec && typeof rec === "object" && rec.model);
+    if (validIncoming.length === 0) return "No valid records found in file";
+    // Upsert: duplicates merge into the stored record (filling schema gaps) and
+    // are not imported again; only genuinely new records are kept.
+    const reconciled = reconcileOpencodeImport(incoming, existing, existingVendor);
+    keep = reconciled.keep;
+    duplicates = reconciled.duplicates;
+    filled = reconciled.filled;
+    const mergedResult = mergeRecords(existing, keep);
+    nextLocal = mergedResult.merged;
+    added = mergedResult.added;
+    totalLocal = Object.keys(nextLocal).length;
+    try {
+      await writeBaseMap("localImportData", nextLocal, {
+        key: "localImportMeta",
+        value: { count: totalLocal, updatedAt: Date.now() },
       });
+      if (reconciled.vendorChanged) {
+        await writeBaseMap("opencodeImportData", existingVendor, {
+          key: "opencodeImportMeta",
+          value: { count: Object.keys(existingVendor).length, updatedAt: Date.now() },
+        });
+      }
+    } catch (e) {
+      return `Storage quota exceeded - cannot keep ${totalLocal} local records (${e.message || e})`;
     }
-  } catch (e) {
-    return { ok: false, error: `Storage quota exceeded - cannot keep ${totalLocal} local records (${e.message || e})` };
-  }
+    return null;
+  });
+  if (importError) return { ok: false, error: importError };
   // Refresh the merged snapshot count so popup/dashboard pick it up immediately.
   // Base is built by the SAME helper sendDashboardData uses, so the two paths can
   // never disagree. `cachedData` is no longer persisted (derived; fetched live).
@@ -1365,6 +1460,26 @@ scheduleUpdateCheck().catch(() => {});
 const AUTO_SYNC_ALARM = "auto-sync";
 const AUTO_SYNC_MINUTES = 360; // 6h
 let autoSyncTabId = null; // non-null only for a tab we opened
+// MEC-A02: the in-memory id dies with the service worker, leaking tabs it
+// opened across restarts. Persist it so closeAutoSyncTab can read it back
+// after a restart and clear it once closed.
+const AUTO_SYNC_TAB_KEY = "autoSyncTabId";
+async function setAutoSyncTabId(id) {
+  autoSyncTabId = id;
+  try {
+    if (id == null) await chrome.storage.local.remove(AUTO_SYNC_TAB_KEY);
+    else await chrome.storage.local.set({ [AUTO_SYNC_TAB_KEY]: id });
+  } catch (e) {}
+}
+async function persistedAutoSyncTabId() {
+  if (autoSyncTabId != null) return autoSyncTabId;
+  try {
+    const stored = (await chrome.storage.local.get(AUTO_SYNC_TAB_KEY))[AUTO_SYNC_TAB_KEY];
+    return stored == null ? null : stored;
+  } catch (e) {
+    return null;
+  }
+}
 
 async function scheduleAutoSync() {
   try { await chrome.alarms.clear(AUTO_SYNC_ALARM); } catch (e) {}
@@ -1373,10 +1488,11 @@ async function scheduleAutoSync() {
   chrome.alarms.create(AUTO_SYNC_ALARM, { periodInMinutes: AUTO_SYNC_MINUTES });
 }
 
-function closeAutoSyncTab() {
-  if (autoSyncTabId == null) return;
-  try { chrome.tabs.remove(autoSyncTabId); } catch (e) {}
-  autoSyncTabId = null;
+async function closeAutoSyncTab() {
+  const id = await persistedAutoSyncTabId();
+  await setAutoSyncTabId(null);
+  if (id == null) return;
+  try { await chrome.tabs.remove(id); } catch (e) {}
 }
 
 async function runAutoSync() {
@@ -1393,10 +1509,10 @@ async function runAutoSync() {
   const existing = tabs.find((t) => t.url && /^https:\/\/opencode\.ai\/console\/(?:org_|wrk_)/.test(t.url)) || null;
   let tab = existing;
   if (existing) {
-    autoSyncTabId = null; // user's tab: never close it
+    await setAutoSyncTabId(null); // user's tab: never close it (also stale-persist clear)
   } else {
     tab = await chrome.tabs.create({ url: "https://opencode.ai/console", active: false });
-    autoSyncTabId = tab.id;
+    await setAutoSyncTabId(tab.id);
   }
   // Wait for /console to redirect to an org before messaging the content script.
   for (let i = 0; i < 30; i++) {
