@@ -79,6 +79,28 @@ test("no peak windows reads as NO RATES (flat)", () => {
   assert.equal(countdownEl.className, "time-countdown flat");
 });
 
+test("MEC-C19/R20: null windows render NO RATES (no crash); timeline rebuilds once per hour", () => {
+  const statusEl = el();
+  const countdownEl = el();
+  let sets = 0;
+  const timelineEl = {
+    className: "",
+    textContent: "",
+    get innerHTML() { return this._h || ""; },
+    set innerHTML(v) { sets++; this._h = v; },
+  };
+  assert.doesNotThrow(() => renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, null, new Date(2026, 8, 16, 7, 12)));
+  assert.equal(statusEl.textContent, "NO RATES");
+
+  const afterFirst = sets;
+  renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, WINDOW, new Date(2026, 8, 16, 7, 45));
+  assert.equal(sets, afterFirst, "same-hour re-render must not rebuild the 24 segments");
+  renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, WINDOW, new Date(2026, 8, 16, 7, 59));
+  assert.equal(sets, afterFirst);
+  renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, WINDOW, new Date(2026, 8, 16, 8, 0));
+  assert.equal(sets, afterFirst + 1, "hour rollover rebuilds once");
+});
+
 test("renderTimeReminderCard tolerates a caller that renders only part of the card", () => {
   const statusEl = el();
   assert.doesNotThrow(() => renderTimeReminderCard({ statusEl }, WINDOW, NOW_PEAK));
@@ -92,11 +114,18 @@ test("formatLocalTime and formatUtcTime zero-pad HH:MM", () => {
   assert.equal(formatLocalTime(d), `${pad(d.getHours())}:${pad(d.getMinutes())}`);
 });
 
-test("flashButton swaps the label then restores it", async () => {
-  const btn = { textContent: "Copy" };
-  flashButton(btn, "Copied!", 5);
-  assert.equal(btn.textContent, "Copied!");
-  await new Promise((r) => setTimeout(r, 30));
-  assert.equal(btn.textContent, "Copy");
-  assert.doesNotThrow(() => flashButton(null, "x"));
+test("flashButton swaps the label then restores it", (t) => {
+  // MEC-G11: fake timers instead of a real 30ms sleep (flaky under load and
+  // order-dependent with the rest of the suite).
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const btn = { textContent: "Copy" };
+    flashButton(btn, "Copied!", 5);
+    assert.equal(btn.textContent, "Copied!");
+    t.mock.timers.tick(5);
+    assert.equal(btn.textContent, "Copy");
+    assert.doesNotThrow(() => flashButton(null, "x"));
+  } finally {
+    t.mock.timers.reset();
+  }
 });

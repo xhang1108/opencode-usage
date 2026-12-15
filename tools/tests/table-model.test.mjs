@@ -2,6 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { workspaceRows, modelRows, dailyRows } from "../../extension/dashboard/views/table-model.js";
+import { modelTableSortState } from "../../extension/dashboard/views/tables.js";
+
+test("MEC-D13: daily and aggregated model tables sort by independent state", () => {
+  const sortState = { model: { col: "cost", dir: -1 }, daily: { col: "date", dir: -1 } };
+  assert.equal(modelTableSortState(sortState, "model"), sortState.model);
+  assert.equal(modelTableSortState(sortState, "daily"), sortState.daily);
+  modelTableSortState(sortState, "daily").col = "input";
+  assert.equal(sortState.model.col, "cost", "daily sort must not disturb the aggregated sort");
+  // Legacy state shapes without a daily slot fall back to the model state.
+  assert.equal(modelTableSortState({ model: sortState.model }, "daily"), sortState.model);
+});
 
 test("workspaceRows shapes the workspace table and prices hit rate off prompt", () => {
   const rows = workspaceRows({

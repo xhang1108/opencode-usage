@@ -9,6 +9,7 @@ import {
   deleteGroup,
   addGroup,
   renameGroup,
+  presetResetTarget,
 } from "../../extension/dashboard/settings/unified-model.js";
 import { normalizeUnifiedPricing } from "../../extension/shared/unified.js";
 import { parse } from "../../extension/shared/model-fingerprint.js";
@@ -20,6 +21,20 @@ const base = (assign = {}) =>
     groups: [{ id: "g1", rates: [RATE] }, { id: "g2", rates: [] }],
     assign,
   });
+
+test("MEC-D01: presetResetTarget refuses an empty (failed-load) preset and preserves enabled", () => {
+  const current = base({});
+  assert.deepEqual(presetResetTarget(current, null), { ok: false, reason: "empty-preset" });
+  assert.deepEqual(presetResetTarget(current, { groups: [], assign: {} }), { ok: false, reason: "empty-preset" });
+
+  const preset = { groups: [{ id: "shipped", rates: [RATE] }], assign: { "opencode:a": "shipped" } };
+  const off = presetResetTarget({ enabled: false }, preset);
+  assert.equal(off.ok, true);
+  assert.equal(off.unified.enabled, false, "current enabled flag carries over");
+  assert.equal(off.unified.groups.length, 1);
+  const on = presetResetTarget({ enabled: true }, preset);
+  assert.equal(on.unified.enabled, true);
+});
 
 test("collectKeys merges records, preset map and assigns, then drops fp: keys", () => {
   const keys = collectKeys({

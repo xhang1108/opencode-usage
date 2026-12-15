@@ -67,6 +67,20 @@ export function addGroup(unified) {
 // Rename a group and re-point every assignment so nothing dangles. Returns
 // { ok:false, reason } for a no-op rename or a name already in use (the caller
 // keeps the old value in that case).
+// MEC-D01: the target for a Reset-to-preset. A preset that failed to load
+// normalizes to an EMPTY list; resetting to it would wipe every price with
+// no undo. Refuse empty presets here so the caller can leave the current
+// list untouched (and back it up before any legitimate reset).
+export function presetResetTarget(current, preset) {
+  if (!preset || !Array.isArray(preset.groups) || preset.groups.length === 0) {
+    return { ok: false, reason: "empty-preset" };
+  }
+  const unified = normalizeUnifiedPricing(preset);
+  if (unified.groups.length === 0) return { ok: false, reason: "empty-preset" };
+  if (current && typeof current.enabled === "boolean") unified.enabled = current.enabled;
+  return { ok: true, unified };
+}
+
 export function renameGroup(unified, oldId, newId) {
   if (!newId || newId === oldId) return { ok: false, reason: "noop" };
   const next = normalizeUnifiedPricing(unified);

@@ -32,7 +32,14 @@ export function renderWorkspaceTable(wsMap, sortState, labelFor) {
   markSortHeader("wsTable", sortState.col, sortState.dir);
 }
 
-export function renderModelTable({ modelMap, singleModelDailyMap, selectedModel, sortState }) {
+// MEC-D13: which sort state the model table currently displays. The daily
+// (single-model) table has different columns from the aggregated table, so it
+// sorts by its own state; sharing one broke sorting after switching modes.
+export function modelTableSortState(sortState, mode) {
+  return mode === "daily" && sortState && sortState.daily ? sortState.daily : sortState.model;
+}
+
+export function renderModelTable({ modelMap, singleModelDailyMap, selectedModel, sortState, dailySortState }) {
   const tableTitle = document.getElementById("tableTitle");
   const tableHead = document.getElementById("modelTableHead");
   const tbody = document.getElementById("modelTableBody");
@@ -41,6 +48,7 @@ export function renderModelTable({ modelMap, singleModelDailyMap, selectedModel,
   // Single explicit model -> show its per-day breakdown; otherwise the
   // aggregated Model Details table (covers "all" and multi-select).
   const singleModel = Array.isArray(selectedModel) && selectedModel.length === 1 ? selectedModel[0] : null;
+  const activeSortState = singleModel ? dailySortState || sortState : sortState;
 
   if (!singleModel) {
     tableTitle.innerText = "Model Details";
@@ -86,7 +94,7 @@ export function renderModelTable({ modelMap, singleModelDailyMap, selectedModel,
         <th data-col="cost">Estimated Cost</th>
       </tr>
     `;
-    for (const stats of sortBy(dailyRows(singleModelDailyMap), sortState.col, sortState.dir)) {
+    for (const stats of sortBy(dailyRows(singleModelDailyMap), activeSortState.col, activeSortState.dir)) {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td><strong>${escHTML(stats.date)}</strong></td>
@@ -100,16 +108,17 @@ export function renderModelTable({ modelMap, singleModelDailyMap, selectedModel,
       tbody.appendChild(tr);
     }
   }
-  markSortHeader("modelTable", sortState.col, sortState.dir);
+  markSortHeader("modelTable", activeSortState.col, activeSortState.dir);
 }
 
 // Click a header to sort; re-render with `skipCharts` so the viewport doesn't jump.
-export function wireTableSort({ sortState, onChange }) {
+export function wireTableSort({ sortState, onChange, getModelTableMode }) {
   document.addEventListener("click", (e) => {
     const th = e.target.closest("th[data-col]");
     if (!th) return;
     const tableId = th.closest("table").id;
-    const state = tableId === "wsTable" ? sortState.ws : sortState.model;
+    const state =
+      tableId === "wsTable" ? sortState.ws : modelTableSortState(sortState, getModelTableMode ? getModelTableMode() : "model");
     const col = th.dataset.col;
     if (state.col === col) state.dir = -state.dir;
     else {

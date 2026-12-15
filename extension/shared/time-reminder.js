@@ -156,10 +156,10 @@ export function windowBoundariesForDate(day, w) {
 export function nextPeakBoundary(now, peakWindows) {
   if (!peakWindows || peakWindows.length === 0) return null;
   const candidates = [];
-  // Scan a full week so windows restricted to a specific weekday are found even
-  // when that day is several days away. A cross-midnight window's end can land
-  // on the following day, so 7 days covers every window's start and end.
-  for (let offset = 0; offset < 7; offset++) {
+  // Scan 8 days (today + a full week): a weekday-restricted window whose
+  // occurrence today has already passed recurs 7 days out, which a 0..6 scan
+  // misses (MEC-C13).
+  for (let offset = 0; offset < 8; offset++) {
     const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset));
     const weekday = day.getUTCDay();
     for (const w of peakWindows) {

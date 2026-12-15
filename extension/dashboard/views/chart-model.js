@@ -5,7 +5,10 @@
 
 // Heatmap cell shading: sqrt ramp so low values stay visible; `min` keeps each
 // heatmap's own floor, `cost == null` means "no data".
-export const heatOpacity = (cost, max, min) => (cost == null ? 0.03 : Math.max(min, Math.sqrt(cost / max)));
+// MEC-D14: max <= 0 (all-zero heatmap) used to yield NaN opacity via sqrt(x/0);
+// fall back to the floor instead.
+export const heatOpacity = (cost, max, min) =>
+  cost == null ? 0.03 : !(max > 0) ? min : Math.max(min, Math.sqrt(Math.max(0, cost) / max));
 
 // Local "YYYY-MM-DD" for a Date.
 export const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

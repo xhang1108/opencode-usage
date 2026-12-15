@@ -14,12 +14,6 @@ export function requestCount(rec) {
   return isFinite(n) && n > 0 ? n : 1;
 }
 
-export function listWorkspaces(records) {
-  const set = new Set();
-  for (const rec of records || []) set.add(rec.workspaceID || "wrk_unknown");
-  return [...set].sort();
-}
-
 export function listModels(records) {
   const set = new Set();
   for (const rec of records || []) set.add(rec.model || "Unknown");

@@ -41,19 +41,6 @@ export function workspaceName(wsID, labels) {
   return (labels && labels[id]) || id;
 }
 
-// Trigger a client-side download of a text payload.
-export function downloadText(filename, text, type = "application/json") {
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  // Revoke on the next task: revoking synchronously can cancel the download in
-  // some browsers before it starts reading the blob URL.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 // Trigger a client-side download of a binary payload (e.g. a backup .zip).
 export function downloadBytes(filename, bytes, type = "application/zip") {
   const blob = new Blob([bytes], { type });

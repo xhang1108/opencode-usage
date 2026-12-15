@@ -38,7 +38,16 @@ export async function renderDatabase(ctx) {
   if (!wrap) return;
 
   const backupBtn = document.getElementById("databaseExportBackup");
-  if (backupBtn) backupBtn.onclick = () => exportBackup(ctx);
+  if (backupBtn)
+    backupBtn.onclick = () => {
+      // MEC-D21: building a full backup can fail (quota, encoding) — surface
+      // it instead of dying silently in the click handler.
+      try {
+        exportBackup(ctx);
+      } catch (e) {
+        alert(`Backup export failed: ${(e && e.message) || e}`);
+      }
+    };
 
   wrap.innerHTML = '<div class="notice">Loading data stores…</div>';
 

@@ -13,6 +13,11 @@
 //   bullets     -> plain-string list (HTML-escaped; `code` spans allowed).
 //   notes       -> extra [label, value] rows rendered as a second table (with head).
 //   extra       -> optional HTML appended after the tables (vendor-specific how-to).
+// Trust model (MEC-D18): section objects here are in-repo constants, so row
+// VALUES, captions and `extra` are intentional trusted markup and render
+// as HTML. Labels that merely name things (table heads, kv keys, diagram
+// labels, titles) carry no markup intent and ARE escaped, so a future
+// data-driven section cannot inject through them.
 import { flashButton } from "../../shared/dom-ui.js";
 import { renderFlow } from "../views/flow-diagram.js";
 import { escHTML } from "../views/format.js";
@@ -208,13 +213,13 @@ export async function renderHowItWorks(registry) {
   const sections = [...BASE_SECTIONS, ...(await loadVendorSections(registry))];
 
   const headTable = (s) => {
-    const head = s.head.map((h) => `<th>${h}</th>`).join("");
+    const head = s.head.map((h) => `<th>${escHTML(h)}</th>`).join("");
     const body = s.rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
     return `<table class="hw-table"><tr>${head}</tr>${body}</table>`;
   };
   const kvTable = (rows) =>
     `<table class="hw-table hw-kv-table">${rows
-      .map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`)
+      .map(([k, v]) => `<tr><th>${escHTML(k)}</th><td>${v}</td></tr>`)
       .join("")}</table>`;
   const table = (s, rows) => (s.head ? headTable({ ...s, rows }) : kvTable(rows));
 
@@ -225,7 +230,7 @@ export async function renderHowItWorks(registry) {
     <section class="hw-sec" id="hw-${escHTML(s.id)}">
       <h4>${escHTML(s.title)}</h4>
       ${(s.diagrams || [])
-        .map((d, j) => `${d.label ? `<div class="hw-diagram-label">${d.label}</div>` : ""}
+        .map((d, j) => `${d.label ? `<div class="hw-diagram-label">${escHTML(d.label)}</div>` : ""}
       <div class="hw-diagram" data-idx="${j}"></div>`)
         .join("")}
       ${s.caption ? `<p class="hw-cap">${s.caption}</p>` : ""}

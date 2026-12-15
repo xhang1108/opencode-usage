@@ -6,10 +6,10 @@
 
 import { normalizeUnifiedPricing, validateUnifiedPricing } from "../../shared/unified.js";
 import { validateRates } from "../../shared/pricing.js";
-import { saveUnifiedPricing, loadUnifiedPreset } from "./store.js";
+import { saveUnifiedPricing, saveUnifiedPricingBackup, loadUnifiedPreset } from "./store.js";
 import { escHTML } from "../views/format.js";
 import { flashButton, wireResizable } from "../../shared/dom-ui.js";
-import { collectKeys, boardModel, moveChip, setGroupRates, deleteGroup, addGroup, renameGroup } from "./unified-model.js";
+import { collectKeys, boardModel, moveChip, setGroupRates, deleteGroup, addGroup, renameGroup, presetResetTarget } from "./unified-model.js";
 
 async function persist(ctx, unified) {
   ctx.settings.unifiedPricing = normalizeUnifiedPricing(unified);
@@ -265,8 +265,15 @@ function wireToolbar(ctx, wrap) {
     reset.addEventListener("click", async () => {
       if (!confirm("Replace the whole price list with the shipped preset?")) return;
       const preset = await loadUnifiedPreset();
-      preset.enabled = ctx.settings.unifiedPricing.enabled;
-      await persist(ctx, preset);
+      // MEC-D01: a failed preset load must leave the current list untouched,
+      // and a legitimate reset backs up the replaced list first (undoable).
+      const target = presetResetTarget(ctx.settings.unifiedPricing, preset);
+      if (!target.ok) {
+        alert("The shipped preset failed to load, so your current price list was left unchanged.");
+        return;
+      }
+      await saveUnifiedPricingBackup(ctx.settings.unifiedPricing);
+      await persist(ctx, target.unified);
     });
   }
 }

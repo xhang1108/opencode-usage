@@ -15,6 +15,9 @@ test("heatOpacity floors at min, peaks at 1, and marks missing data", () => {
   assert.equal(heatOpacity(0, 10, 0.1), 0.1, "zero cost keeps the floor");
   assert.equal(heatOpacity(10, 10, 0.1), 1);
   assert.equal(heatOpacity(2.5, 10, 0), Math.sqrt(0.25));
+  // MEC-D14: max <= 0 must floor, never NaN.
+  assert.equal(heatOpacity(5, 0, 0.1), 0.1);
+  assert.equal(heatOpacity(5, -1, 0.2), 0.2);
 });
 
 test("isoDate formats a local date with zero padding", () => {

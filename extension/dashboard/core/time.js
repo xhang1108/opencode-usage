@@ -12,12 +12,6 @@ export function localDateOf(record) {
   return `${y}-${m}-${d}`;
 }
 
-export function localHourOf(record) {
-  const t = record && record.time ? new Date(record.time) : null;
-  if (!t || isNaN(t.getTime())) return null;
-  return t.getHours();
-}
-
 export function toISODate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");

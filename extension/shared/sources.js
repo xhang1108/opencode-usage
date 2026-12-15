@@ -15,7 +15,7 @@ export function isSourceEnabled(source, vendorSettings) {
 }
 
 // The enabled sources, in registry order (unknown registry -> []).
-const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "groq", "other"];
+const PLATFORM_ORDER = ["opencode", "commandcode", "openrouter", "deepseek-official", "mimo", "groq-official", "other"];
 export function enabledSources(vendorSettings, registry) {
   const list = (registry && registry.vendors) || [];
   return list

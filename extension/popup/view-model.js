@@ -44,16 +44,22 @@ const isWorkspaceId = (id) => typeof id === "string" && /^(?:org_|wrk_)/.test(id
 export function pickUsageWorkspace(stored) {
   stored = stored || {};
   const cached = stored.cachedMeta && stored.cachedMeta.lastRecord;
+  // MEC-A18: every candidate is validated the same way — an unvalidated
+  // cached/crawl workspace used to shadow a valid later candidate and then
+  // fail the render-side check, hiding the link entirely.
+  const cachedWs = cached && cached.workspaceID;
+  const crawlWs = stored.crawlState && stored.crawlState.workspace;
   return (
     (isWorkspaceId(stored.lastVisitedWorkspace) && stored.lastVisitedWorkspace) ||
     (isWorkspaceId(stored.lastSyncWorkspace) && stored.lastSyncWorkspace) ||
-    (cached && cached.workspaceID) ||
-    (stored.crawlState && stored.crawlState.workspace) ||
+    (isWorkspaceId(cachedWs) && cachedWs) ||
+    (isWorkspaceId(crawlWs) && crawlWs) ||
     ""
   );
 }
 
 export function usageUrl(workspaceID) {
+  if (!isWorkspaceId(workspaceID)) return "";
   return `https://opencode.ai/console/${workspaceID}/usage`;
 }
 

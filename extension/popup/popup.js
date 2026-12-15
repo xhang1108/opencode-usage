@@ -1,6 +1,7 @@
 // popup.js - Shows sync status and triggers background actions.
 import {
   TIME_MODEL_KEY,
+  TIME_RATES_KEY,
   loadTimeEnabled,
   saveTimeEnabled,
   loadTimeRates,
@@ -48,8 +49,15 @@ function setStatus(text, ok, warn) {
   statusEl.className = ok ? "ok" : warn ? "warn" : "err";
 }
 
+// MEC-A15: top-level async loaders must never fail silently — a rejected
+// storage read used to leave the popup frozen on its placeholder forever.
+function reportPopupLoadError(where, e) {
+  console.error(`popup: ${where} failed`, e);
+  setStatus(`Could not load: ${(e && e.message) || e}`, false, true);
+}
+
 function setBusy(busy) {
-  ["#btn-dashboard", "#btn-sync", "#btn-rescan", "#btn-sync-menu"].forEach((sel) => {
+  ["#btn-dashboard", "#btn-sync", "#btn-sync-menu"].forEach((sel) => {
     const el = $(sel);
     if (el) el.disabled = busy;
   });
@@ -99,7 +107,11 @@ async function renderUpdateBanner() {
   banner.style.display = "block";
 }
 
+// MEC-A16: sequence guard so a slow earlier load cannot overwrite a newer
+// one's rendering when calls overlap.
+let loadStatusSeq = 0;
 async function loadStatus() {
+  const seq = ++loadStatusSeq;
   const stored = await chrome.storage.local.get([
     "lastSyncAt",
     "lastSyncCount",
@@ -109,6 +121,7 @@ async function loadStatus() {
     "cachedMeta",
     "crawlState",
   ]);
+  if (seq !== loadStatusSeq) return; // superseded by a newer load
 
   // Show a minimal status line only while a crawl is running or errored.
   // Once finished, the Last Sync / New Records rows already show the result.
@@ -158,6 +171,7 @@ async function loadStatus() {
   } catch (e) {
     // "Receiving end does not exist" = background SW not yet ready — fallback to cached data already rendered
   }
+  if (seq !== loadStatusSeq) return;
 
   renderUpdateBanner();
 }
@@ -254,29 +268,38 @@ document.addEventListener("click", (e) => {
   }
 });
 renderCrawlMenu();
-loadDefaultCrawlLabel();
-// Rescan button is hidden (commented in popup.html). Uncomment to re-enable:
-// $("#btn-rescan").addEventListener("click", () => send({ type: "start-crawl", rescan: true }));
-
-loadStatus();
+loadDefaultCrawlLabel().catch((e) => reportPopupLoadError("load crawl label", e));
+loadStatus().catch((e) => reportPopupLoadError("load status", e));
 
 // Live-refresh while a crawl is running: storage changes (progress, completion)
 // immediately update the popup instead of requiring a reopen.
 // Throttled: a long crawl updates crawlState on every page, so reload at most
 // every 300ms. A running->done/error transition always reloads to show the result.
 let lastStatusReload = 0;
+let loadStatusTimer = null;
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.defaultCrawl) loadDefaultCrawlLabel();
+  if (changes.defaultCrawl) loadDefaultCrawlLabel().catch((e) => reportPopupLoadError("load crawl label", e));
   if (!(changes.crawlState || changes.lastSyncAt || changes.totalRecords || changes.cachedMeta || changes.lastSyncWorkspace || changes.lastVisitedWorkspace)) return;
   const cs = changes.crawlState;
   const wasRunning = !!(cs && cs.oldValue && cs.oldValue.running);
   const nowRunning = !!(cs && cs.newValue && cs.newValue.running);
   if (wasRunning && !nowRunning) lastStatusReload = 0; // Completion always renders
   const now = Date.now();
-  if (now - lastStatusReload < 300) return;
+  const remaining = 300 - (now - lastStatusReload);
+  if (remaining > 0) {
+    // MEC-A16: trailing-edge reload — a throttled-away final update must
+    // still render once the window opens, instead of showing stale status.
+    clearTimeout(loadStatusTimer);
+    loadStatusTimer = setTimeout(() => {
+      lastStatusReload = Date.now();
+      loadStatus().catch((e) => reportPopupLoadError("load status", e));
+    }, remaining);
+    return;
+  }
+  clearTimeout(loadStatusTimer);
   lastStatusReload = now;
-  loadStatus();
+  loadStatus().catch((e) => reportPopupLoadError("load status", e));
 });
 
 // ===== Time reminder =====
@@ -287,6 +310,7 @@ const timeToggleEl = $("#time-toggle");
 
 let timePeakWindows = [];
 let timeRates = null;
+let timeSelectedModel = "";
 
 function renderTimeReminder() {
   renderTimeReminderCard(
@@ -298,20 +322,30 @@ function renderTimeReminder() {
 async function initTimeReminder() {
   // Load toggle state
   timeToggleEl.checked = await loadTimeEnabled();
-  timeToggleEl.addEventListener("change", () => saveTimeEnabled(timeToggleEl.checked));
+  timeToggleEl.addEventListener("change", () =>
+    Promise.resolve(saveTimeEnabled(timeToggleEl.checked)).catch((e) => reportPopupLoadError("save time reminder setting", e))
+  );
 
   // Load the mirrored rate config.
   timeRates = await loadTimeRates();
 
   // Read the model selected in the dashboard (stored in chrome.storage).
-  const selected = await loadTimeModel();
-  timePeakWindows = collectPeakWindowsForModel(timeRates, selected);
+  timeSelectedModel = await loadTimeModel();
+  timePeakWindows = collectPeakWindowsForModel(timeRates, timeSelectedModel);
 
-  // When the dashboard changes the selected model, update the popup live.
+  // When the dashboard changes the selected model OR the mirrored rates,
+  // update the popup live (MEC-A17: rates changes used to leave the popup
+  // rendering peak windows from the previous rate config).
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (changes[TIME_RATES_KEY]) {
+      timeRates = changes[TIME_RATES_KEY].newValue || null;
+      timePeakWindows = collectPeakWindowsForModel(timeRates, timeSelectedModel);
+      renderTimeReminder();
+    }
     if (changes[TIME_MODEL_KEY]) {
-      timePeakWindows = collectPeakWindowsForModel(timeRates, changes[TIME_MODEL_KEY].newValue);
+      timeSelectedModel = changes[TIME_MODEL_KEY].newValue;
+      timePeakWindows = collectPeakWindowsForModel(timeRates, timeSelectedModel);
       renderTimeReminder();
     }
   });
@@ -320,4 +354,4 @@ async function initTimeReminder() {
   setInterval(renderTimeReminder, 1000);
 }
 
-initTimeReminder();
+initTimeReminder().catch((e) => reportPopupLoadError("load time reminder", e));

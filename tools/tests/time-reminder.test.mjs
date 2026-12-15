@@ -7,6 +7,7 @@ import {
   collectPeakWindowsForModel,
   listPeakModels,
   isPeakAt,
+  nextPeakBoundary,
 } from "../../extension/shared/time-reminder.js";
 import { normalizeUnifiedPricing, unifiedRateModels } from "../../extension/shared/unified.js";
 
@@ -41,6 +42,15 @@ const MODELS = [RETIRED, LIVE];
 
 const DURING_PROMO = new Date("2025-06-01T00:00:00Z");
 const NOW = new Date("2026-09-15T07:12:00Z");
+
+test("MEC-C13: nextPeakBoundary finds a same-weekday window 7 days out", () => {
+  // 2026-09-16 is a Wednesday (UTC). Its only weekly window (06:00-07:00)
+  // has already passed today, so the next start is next Wednesday.
+  const windows = [{ days: [3], start: "06:00", end: "07:00" }];
+  const next = nextPeakBoundary(new Date("2026-09-16T10:00:00Z"), windows);
+  assert.equal(next && next.type, "start");
+  assert.equal(next && next.time.toISOString(), "2026-09-23T06:00:00.000Z");
+});
 
 test("listPeakModels lists only models that bill peak/off-peak at that moment", () => {
   assert.deepEqual(listPeakModels(MODELS, NOW), ["deepseek-v4-flash"]);

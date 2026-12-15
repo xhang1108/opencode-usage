@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   localDateOf,
-  localHourOf,
   toISODate,
   todayISO,
   inclusiveDayDiff,
@@ -22,12 +21,6 @@ test("localDateOf groups by viewer local time, not UTC (D19)", () => {
 test("localDateOf falls back to stored date for unparseable time", () => {
   assert.equal(localDateOf({ time: "nope", date: "2026-06-15" }), "2026-06-15");
   assert.equal(localDateOf({}), "");
-});
-
-test("localHourOf returns local hour", () => {
-  const local = new Date(2026, 5, 1, 9, 45);
-  assert.equal(localHourOf({ time: local.toISOString() }), 9);
-  assert.equal(localHourOf({ time: "nope" }), null);
 });
 
 test("todayISO formats a local date", () => {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { aggregate, createAggregator, computeUnpricedSet, listWorkspaces, listModels } from "../../extension/dashboard/core/aggregate.js";
+import { aggregate, createAggregator, computeUnpricedSet, listModels } from "../../extension/dashboard/core/aggregate.js";
 import { toISODate } from "../../extension/dashboard/core/time.js";
 
 // Stub pricer: $1 per 1M input tokens, flat window, "unmapped" model unpriced.
@@ -71,8 +71,7 @@ test("aggregate reports unpriced models only among filtered records", () => {
   assert.deepEqual(onlyM1.unpricedModels, []);
 });
 
-test("listWorkspaces and listModels are sorted and de-duplicated", () => {
-  assert.deepEqual(listWorkspaces(records), ["w1", "w2"]);
+test("listModels is sorted and de-duplicated", () => {
   assert.deepEqual(listModels(records), ["m1", "m2"]);
 });
 

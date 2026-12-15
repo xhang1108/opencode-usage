@@ -69,6 +69,10 @@ let presetResetState = "idle";
 const sortState = {
   ws: { col: "cost", dir: -1 },
   model: { col: "cost", dir: -1 },
+  // MEC-D13: the single-model daily table sorts independently of the
+  // aggregated model table (different columns; sharing one state broke
+  // sorting after switching modes).
+  daily: { col: "date", dir: -1 },
 };
 
 const isEnabled = (source) => isSourceEnabled(source, settings ? settings.vendorSettings : {});
@@ -271,8 +275,14 @@ function renderDashboard(skipCharts, aggOverride) {
   // notice stay meaningful regardless of the current filter.
   const unpricedModels = globalUnpricedModels();
   const firstSeen = syncUnmappedFirstSeen(unpricedModels);
-  const oldestDays = unpricedModels.size > 0
-    ? Math.max(0, Math.floor((Date.now() - Math.min(...Object.values(firstSeen))) / 86400000))
+  // MEC-R18: loop for the minimum — spreading tens of thousands of firstSeen
+  // values into Math.min overflows the call stack.
+  let oldestFirstSeen = null;
+  for (const v of Object.values(firstSeen)) {
+    if (oldestFirstSeen == null || v < oldestFirstSeen) oldestFirstSeen = v;
+  }
+  const oldestDays = unpricedModels.size > 0 && oldestFirstSeen != null
+    ? Math.max(0, Math.floor((Date.now() - oldestFirstSeen) / 86400000))
     : 0;
   const pricingBadge = document.getElementById("pricingUnmappedBadge");
   if (pricingBadge) {
@@ -369,7 +379,7 @@ function renderDashboard(skipCharts, aggOverride) {
   document.getElementById("statTopModelCost").innerText = `Cost: $${fmtMoney(agg.topModelCost)}`;
 
   renderWorkspaceTable(wsMap, sortState.ws, wsLabel);
-  renderModelTable({ modelMap, singleModelDailyMap, selectedModel, sortState: sortState.model });
+  renderModelTable({ modelMap, singleModelDailyMap, selectedModel, sortState: sortState.model, dailySortState: sortState.daily });
 
   // The yearly heatmap ignores the date range; keep it outside skipCharts. Its
   // per-day maps come from the aggregate pass (Step 9), so it never re-scans.
@@ -882,7 +892,14 @@ document.getElementById("unpricedList").addEventListener("click", (e) => {
   }
 });
 
-wireTableSort({ sortState, onChange: () => { if (dataReady) renderDashboard(true); } });
+wireTableSort({
+  sortState,
+  onChange: () => { if (dataReady) renderDashboard(true); },
+  getModelTableMode: () => {
+    const sel = filters.selectedModel();
+    return Array.isArray(sel) && sel.length === 1 ? "daily" : "model";
+  },
+});
 charts.wire();
 filters.wire();
 

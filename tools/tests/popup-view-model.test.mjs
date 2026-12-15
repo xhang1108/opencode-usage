@@ -52,24 +52,41 @@ test("pickUsageWorkspace ranks last-visited, last-sync, last record, in-flight c
   assert.equal(pickUsageWorkspace(null), "");
 });
 
-test("pickUsageWorkspace ignores a visited/synced id that is not an org_/wrk_ id", () => {
-  // The stored visited/sync ids are gated on the org_/wrk_ shape; the cached
-  // record and crawl state are accepted as-is (they were never gated).
+test("MEC-A18: pickUsageWorkspace validates every candidate source the same way", () => {
   assert.equal(pickUsageWorkspace({ lastVisitedWorkspace: "abc", cachedMeta: { lastRecord: { workspaceID: "wrk_c" } } }), "wrk_c");
   assert.equal(pickUsageWorkspace({ lastVisitedWorkspace: "org_a" }), "org_a");
+  // An invalid cached id must not shadow a valid crawl-state id behind it.
+  assert.equal(
+    pickUsageWorkspace({ cachedMeta: { lastRecord: { workspaceID: "proj-1" } }, crawlState: { workspace: "wrk_d" } }),
+    "wrk_d"
+  );
+  assert.equal(pickUsageWorkspace({ crawlState: { workspace: "not-a-wrk" } }), "");
 });
 
-test("safeReleaseUrl only follows https github.com release links", () => {
-  assert.equal(safeReleaseUrl("https://github.com/x/y/releases/tag/v1"), "https://github.com/x/y/releases/tag/v1");
-  assert.equal(safeReleaseUrl("https://www.github.com/x/y/releases/tag/v1"), "https://www.github.com/x/y/releases/tag/v1");
-  for (const bad of ["http://github.com/x/y", "https://evil.example/x", "javascript:alert(1)", "", null]) {
-    assert.equal(safeReleaseUrl(bad), RELEASES_URL);
+test("MEC-C20: safeReleaseUrl only follows this repo's https release links", () => {
+  const repo = "https://github.com/xhang1108/opencode-usage/releases/tag/v1.2.3";
+  assert.equal(safeReleaseUrl(repo), repo);
+  assert.equal(safeReleaseUrl("https://www.github.com/xhang1108/opencode-usage/releases"), "https://www.github.com/xhang1108/opencode-usage/releases");
+  for (const bad of [
+    "https://github.com/x/y/releases/tag/v1",
+    "https://github.com/xhang1108/opencode-usage",
+    "https://github.com/xhang1108/opencode-usage/issues/1",
+    "http://github.com/xhang1108/opencode-usage/releases/tag/v1",
+    "https://evil.example/xhang1108/opencode-usage/releases/tag/v1",
+    "javascript:alert(1)",
+    "",
+    null,
+  ]) {
+    assert.equal(safeReleaseUrl(bad), RELEASES_URL, String(bad));
   }
 });
 
-test("usageUrl builds the console usage link", () => {
+test("usageUrl builds the console usage link and refuses non-workspace ids", () => {
   assert.equal(usageUrl("wrk_x"), "https://opencode.ai/console/wrk_x/usage");
   assert.equal(usageUrl("org_x"), "https://opencode.ai/console/org_x/usage");
+  assert.equal(usageUrl("proj-1"), "");
+  assert.equal(usageUrl(""), "");
+  assert.equal(usageUrl(null), "");
 });
 
 test("crawlableVendors keeps only enabled vendors that can crawl", () => {

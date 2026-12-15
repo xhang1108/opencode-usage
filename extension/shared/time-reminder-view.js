@@ -11,7 +11,7 @@ import { isPeakAt, buildTimeline, nextPeakBoundary, formatCountdownClock } from 
 // One <div class="seg"> per local hour; the current hour is outlined.
 export function timelineSegmentsHTML(peakWindows, now = new Date()) {
   const nowHour = now.getHours();
-  return buildTimeline(peakWindows, now)
+  return buildTimeline(Array.isArray(peakWindows) ? peakWindows : [], now)
     .map(
       (seg) =>
         `<div class="seg ${seg.peak ? "peak" : ""} ${seg.hour === nowHour ? "now" : ""}" title="${String(seg.hour).padStart(2, "0")}:00"></div>`
@@ -21,21 +21,35 @@ export function timelineSegmentsHTML(peakWindows, now = new Date()) {
 
 // Render the status badge, countdown and 24h timeline. Elements are optional so
 // a caller that shows only part of the card can pass just those.
+let lastTimelineEl = null;
+let lastTimelineKey = "";
 export function renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, peakWindows, now = new Date()) {
-  const peak = isPeakAt(now, peakWindows);
-  const hasWindows = peakWindows.length > 0;
+  // MEC-C19: a null/undefined window list renders as NO RATES, never a crash.
+  const windows = Array.isArray(peakWindows) ? peakWindows : [];
+  const peak = isPeakAt(now, windows);
+  const hasWindows = windows.length > 0;
 
   if (statusEl) {
     statusEl.className = "time-status " + (hasWindows ? (peak ? "peak" : "offpeak") : "flat");
     statusEl.textContent = hasWindows ? (peak ? "PEAK" : "OFF-PEAK") : "NO RATES";
   }
 
-  if (timelineEl) timelineEl.innerHTML = timelineSegmentsHTML(peakWindows, now);
+  if (timelineEl) {
+    // MEC-R20: segments only change when the local hour rolls over (the
+    // "now" outline + peak classification are hour-granular), so the 1s
+    // ticker only needs to rebuild the 24-segment HTML once per hour.
+    const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}T${now.getHours()}`;
+    if (timelineEl !== lastTimelineEl || key !== lastTimelineKey) {
+      timelineEl.innerHTML = timelineSegmentsHTML(windows, now);
+      lastTimelineEl = timelineEl;
+      lastTimelineKey = key;
+    }
+  }
 
   if (countdownEl) {
     if (hasWindows) {
       countdownEl.className = "time-countdown " + (peak ? "peak" : "offpeak");
-      const boundary = nextPeakBoundary(now, peakWindows);
+      const boundary = nextPeakBoundary(now, windows);
       countdownEl.textContent = boundary ? formatCountdownClock(boundary.time - now) : "--:--:--";
     } else {
       countdownEl.className = "time-countdown flat";
