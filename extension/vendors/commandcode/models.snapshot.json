@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-14T22:18:35.298Z",
+  "capturedAt": "2026-12-16T01:01:12.644Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -255,10 +255,6 @@
     },
     {
       "id": "meta/muse-ember-1.1",
-      "name": "Muse Ember 1.1"
-    },
-    {
-      "id": "meta/muse-ember-1.1:free",
       "name": "Muse Ember 1.1"
     },
     {
