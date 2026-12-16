@@ -807,6 +807,34 @@
       ]
     },
     {
+      "model": "gpt-6.3-astra",
+      "label": "gpt-6.3-astra",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 272000,
+                "low": {
+                  "input": 8,
+                  "output": 40,
+                  "cacheRead": 0.4,
+                  "cacheWrite": 10
+                },
+                "high": {
+                  "input": 16,
+                  "output": 60,
+                  "cacheRead": 0.8,
+                  "cacheWrite": 20
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "model": "o1",
       "label": "o1",
       "rates": [

@@ -943,6 +943,50 @@ test("MEC-E21: meta parser reads the Ember tier limit and flat id from the page"
   assert.throws(() => parseMeta(META_MD.replace("muse-ember-1.1", "muse-ember-1.9")), /anchor model/);
 });
 
+test("meta parser accepts the Standard-only Spark table after Contributor removal", () => {
+  const md = `### Muse Wonder
+Model: \`muse-wonder-1.0\`.
+| Usage | Standard mode (per 1M tokens) |
+| :-- | :-- |
+| Cached input | $0.20 |
+| Input | $4.00 |
+| Output | $20.00 |
+
+### Muse Spark
+Models: \`muse-spark-1.3\`, \`muse-spark-1.2\`, and \`muse-spark-1.1\`, in Standard mode.
+| Usage | Standard mode (per 1M tokens) |
+| :-- | :-- |
+| Cached input | $0.15 |
+| Input | $1.25 |
+| Output | $4.25 |
+
+### Muse Ember
+Models: \`muse-ember-1.1\` and \`muse-ember-1.0\`, in Standard mode only.
+
+Muse Ember 1.1 (\`muse-ember-1.1\`) rates:
+
+| Usage | Standard mode (per 1M tokens) |
+| :-- | :-- |
+| Cached input | $0.002 |
+| Input | $0.07 |
+| Output | $0.35 |
+
+| Usage | Up to 200K input tokens (per 1M tokens) | Over 200K input tokens (per 1M tokens) |
+| :-- | :-- | :-- |
+| Cached input | $0.004 | $0.012 |
+| Input | $0.10 | $0.30 |
+| Output | $0.50 | $1.50 |
+`;
+  const models = parseMeta(md);
+  assert.deepEqual(Object.keys(models).sort(), [
+    "muse-ember", "muse-ember-1.0", "muse-ember-1.1", "muse-spark-1.1", "muse-spark-1.2", "muse-spark-1.3", "muse-wonder-1.0",
+  ]);
+  assert.deepEqual(models["muse-spark-1.3"].entry.pricing.flat, {
+    input: 1.25, output: 4.25, cacheRead: 0.15, cacheWrite: 0,
+  });
+  assert.equal(models["muse-spark-1.3-contributor"], undefined);
+});
+
 // ---------------------------------------------------------------------------
 // LongCat (Meituan) — one model per VitePress page, USD edition table only
 // ---------------------------------------------------------------------------

@@ -33,9 +33,9 @@ export const VENDORS = {
     },
   },
   "google-official": {
-    // Gemini Developer API list prices. The page publishes the whole Gemini 4
-    // family in one Liquid-flavoured markdown table; the parser keeps Standard
-    // tier only and replays Google's own scheduled intro/list dates.
+    // Gemini Developer API list prices. The page publishes the remaining text
+    // Gemini 4 family in HTML tables under a bare "Standard" label; the parser
+    // keeps Standard tier only and replays Google's own scheduled intro/list dates.
     url: "https://ai.google.dev/gemini-api/docs/pricing",
     dir: "extension/vendors/google-official",
     parser: "extension/vendors/google-official/pricing-page.js",
@@ -134,7 +134,8 @@ export const VENDORS = {
   },
   "meta-official": {
     // Meta Model API official pricing (markdown). Covers Muse Wonder, Muse Spark
-    // (standard + contributor) and Muse Ember (1.1 flat, 1.0 tiered).
+    // (Standard; Contributor variants left Model API 2026-12-16) and Muse Ember
+    // (1.1 flat, 1.0 tiered).
     url: "https://dev.meta.ai/docs/pricing-rate-limits.md",
     dir: "extension/vendors/meta-official",
     parser: "extension/vendors/meta-official/pricing-page.js",

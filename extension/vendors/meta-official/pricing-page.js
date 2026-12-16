@@ -6,7 +6,8 @@
 //
 // Layout: one subsection per model family, each with a markdown table.
 //   ### Muse Wonder   -> flat Standard price (muse-wonder-1.0)
-//   ### Muse Spark    -> contributor/standard columns (1.1/1.2/1.3 + contributors)
+//   ### Muse Spark    -> Standard column (optionally with a Contributor column;
+//                        Contributor variants left Model API on 2026-12-16)
 //   ### Muse Ember    -> ember 1.1 flat; ember 1.0 tiered (<=200K / >200K)
 //
 // Only token-priced reasoning models are emitted. Image/voice/SAM are skipped.
@@ -14,7 +15,7 @@
 export const META_SOURCE = "meta-official";
 export const META_URL = "https://dev.meta.ai/docs/pricing-rate-limits.md";
 
-const MIN_MODELS = 8;
+const MIN_MODELS = 7; // 7 ids after the 2026-12-16 Contributor removal
 const ANCHOR = "muse-ember-1.1";
 
 function money(cell) {
@@ -100,8 +101,11 @@ export function parsePricingModels(md) {
     .map((m) => m[0].replace(/`/g, ""))
     .filter((id, i, a) => a.indexOf(id) === i);
   const sparkTables = tables(sparkSec);
-  // find the table with contributor + standard columns
-  const sparkTable = sparkTables.find((t) => t.header.some((c) => /contributor/i.test(c)) && t.header.some((c) => /standard/i.test(c)));
+  // Prefer the table with contributor + standard columns; fall back to the
+  // Standard-only table once Meta drops the Contributor variants.
+  const sparkTable =
+    sparkTables.find((t) => t.header.some((c) => /contributor/i.test(c)) && t.header.some((c) => /standard/i.test(c))) ||
+    sparkTables.find((t) => t.header.some((c) => /standard/i.test(c)));
   if (sparkTable) {
     const contribCol = colIndex(sparkTable.header, /contributor/i);
     const stdCol = colIndex(sparkTable.header, /standard/i);
@@ -109,9 +113,6 @@ export function parsePricingModels(md) {
     const stdCached = money((rm["cached input"] || [])[stdCol]);
     const stdInput = money((rm["input"] || [])[stdCol]);
     const stdOutput = money((rm["output"] || [])[stdCol]);
-    const contribCached = money((rm["cached input"] || [])[contribCol]);
-    const contribInput = money((rm["input"] || [])[contribCol]);
-    const contribOutput = money((rm["output"] || [])[contribCol]);
     if (stdInput > 0 && stdOutput > 0) {
       for (const id of stdIds) {
         models[id] = {
@@ -120,12 +121,17 @@ export function parsePricingModels(md) {
         };
       }
     }
-    if (contribInput > 0 && contribOutput > 0) {
-      for (const id of contribIds) {
-        models[id] = {
-          label: id,
-          entry: { pricing: { flat: { input: contribInput, output: contribOutput, cacheRead: contribCached, cacheWrite: 0 } } },
-        };
+    if (contribCol >= 0) {
+      const contribCached = money((rm["cached input"] || [])[contribCol]);
+      const contribInput = money((rm["input"] || [])[contribCol]);
+      const contribOutput = money((rm["output"] || [])[contribCol]);
+      if (contribInput > 0 && contribOutput > 0) {
+        for (const id of contribIds) {
+          models[id] = {
+            label: id,
+            entry: { pricing: { flat: { input: contribInput, output: contribOutput, cacheRead: contribCached, cacheWrite: 0 } } },
+          };
+        }
       }
     }
   }

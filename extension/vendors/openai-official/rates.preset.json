@@ -39,6 +39,7 @@
     "openai-official:gpt-6.1-terra": "openai-official:gpt-6.1-terra",
     "openai-official:gpt-6.2-astra": "openai-official:gpt-6.2-astra",
     "openai-official:gpt-6.2-sol": "openai-official:gpt-6.2-sol",
+    "openai-official:gpt-6.3-astra": "openai-official:gpt-6.3-astra",
     "openai-official:o1": "openai-official:o1",
     "openai-official:o1-pro": "openai-official:o1-pro",
     "openai-official:o3": "openai-official:o3",
@@ -845,6 +846,34 @@
                   "output": 15,
                   "cacheRead": 0.2,
                   "cacheWrite": 5
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "openai-official:gpt-6.3-astra": {
+      "label": "gpt-6.3-astra",
+      "scope": "openai-official",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 272000,
+                "low": {
+                  "input": 8,
+                  "output": 40,
+                  "cacheRead": 0.4,
+                  "cacheWrite": 10
+                },
+                "high": {
+                  "input": 16,
+                  "output": 60,
+                  "cacheRead": 0.8,
+                  "cacheWrite": 20
                 }
               }
             }

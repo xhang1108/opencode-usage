@@ -30,6 +30,14 @@
       "o1-pro",
       "o3-mini",
       "o4-mini"
+    ],
+    "20261216T162646Z.json": [
+      "gpt-5",
+      "gpt-5-mini",
+      "gpt-5-nano",
+      "gpt-5-pro",
+      "o3",
+      "o3-pro"
     ]
   },
   "qwen-official": {
@@ -62,6 +70,17 @@
       "qwen3-vl-8b-thinking",
       "qwen3.6-max-preview",
       "qwq-plus"
+    ]
+  },
+  "google-official": {
+    "20261216T162638Z.json": [
+      "gemini-4-argon"
+    ]
+  },
+  "meta-official": {
+    "20261216T162646Z.json": [
+      "muse-spark-1.2-contributor",
+      "muse-spark-1.3-contributor"
     ]
   }
 }

@@ -1,8 +1,10 @@
 // extension/vendors/google-official/pricing-page.js
-// Parse Google's official Gemini 4 Developer API pricing page (the Liquid-flavoured
-// markdown served at https://ai.google.dev/gemini-api/docs/pricing). Pure (P9).
+// Parse Google's official Gemini 4 Developer API pricing page (the markdown
+// with HTML pricing tables served at https://ai.google.dev/gemini-api/docs/pricing).
+// Pure (P9).
 //
-// Scope: the four Gemini 4 text models only (argon, carbon, neon, hydrogen).
+// Scope: the three Gemini 4 text models still listed (carbon, neon, hydrogen;
+// argon was removed from the page in 2026-12).
 // Only the "Standard" tab is read — Batch/Flex/Priority are serving-mode
 // discounts and must never leak into the rate table; Contributor is invite-only.
 //
@@ -10,16 +12,16 @@
 // supported)", so cacheWrite is always 0. Prices are USD per 1M tokens: no
 // multiplier, no FX — the published number is the number we store.
 //
-// Carbon and Argon publish a scheduled change inside one cell ("$2.00 through
-// November 30, 2026" / "$4.00 starting December 1, 2026"). A snapshot model may
-// carry `versions` (a full dated chain); price-history.js replays it verbatim,
-// so the future rate is already in the preset before the change takes effect.
-// `entry` is still emitted (the current leg) for older readers and integrity
-// checks.
+// A cell can publish a scheduled change ("$2.00 through November 30, 2026" /
+// "$4.00 starting December 1, 2026"; Carbon and Argon did so before December
+// 2026). A snapshot model may carry `versions` (a full dated chain);
+// price-history.js replays it verbatim, so a future rate is already in the
+// preset before the change takes effect. `entry` is still emitted (the current
+// leg) for older readers and integrity checks.
 
 export const GOOGLE_SOURCE = "google-official";
 
-const MODEL_IDS = ["gemini-4-carbon", "gemini-4-argon", "gemini-4-neon", "gemini-4-hydrogen"];
+const MODEL_IDS = ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen"];
 const MONTHS = {
   january: "01", february: "02", march: "03", april: "04", may: "05", june: "06",
   july: "07", august: "08", september: "09", october: "10", november: "11", december: "12",
@@ -36,8 +38,8 @@ function isoDate(text) {
 function amounts(cell) {
   const out = [];
   // Each amount owns the text up to the next `$`, which is where its own
-  // "through DATE" / "starting DATE" qualifier lives. Liquid table cells may be
-  // one line or several, so never assume a line boundary between two prices.
+  // "through DATE" / "starting DATE" qualifier lives. A table cell may span
+  // several lines, so never assume a line boundary between two prices.
   const re = /\$\s*([\d,]+(?:\.\d+)?)([^$]*)/g;
   let m;
   while ((m = re.exec(String(cell || "")))) {
@@ -55,10 +57,10 @@ function amounts(cell) {
 function sections(md) {
   const out = new Map();
   let current = null;
-  for (const line of String(md).split("\n")) {
-    const head = /^##\s+.*?\{%\s*id="([^"]+)"\s*%\}/.exec(line);
+  for (const line of String(md).split(/\r?\n/)) {
+    const head = /^##\s+.*?(?:\{#([^}\s]+)\}|\{%\s*id="([^"]+)"\s*%\})/.exec(line);
     if (head) {
-      current = { id: head[1], lines: [] };
+      current = { id: head[1] || head[2], lines: [] };
       out.set(current.id, current.lines);
       continue;
     }
@@ -71,31 +73,24 @@ function sections(md) {
   return out;
 }
 
-// Liquid table rows are separated by a bare `---`; a cell starts with `* ` and
-// any following non-bullet lines are its continuation.
+// The Standard serving mode is a bare label line followed by an HTML <table>.
+// Batch/Flex/Priority/Contributor tables follow it and must never be read.
 function standardTable(sectionLines, model) {
   const text = sectionLines.join("\n");
-  const tab = text.indexOf('{% tab title="Standard" %}');
-  if (tab === -1) throw new Error(`Google pricing: ${model} has no Standard tab`);
-  const tabEnd = text.indexOf("{% /tab %}", tab);
-  if (tabEnd === -1) throw new Error(`Google pricing: ${model} Standard tab is unclosed`);
-  const tabText = text.slice(tab, tabEnd);
-  const table = tabText.indexOf("{% table %}");
+  const label = /^[ \t]*Standard[ \t]*$/m.exec(text);
+  if (!label) throw new Error(`Google pricing: ${model} has no Standard tab`);
+  const rest = text.slice(label.index);
+  const table = rest.indexOf("<table");
   if (table === -1) throw new Error(`Google pricing: ${model} Standard tab has no table`);
-  const tableEnd = tabText.indexOf("{% /table %}", table);
+  const tableEnd = rest.indexOf("</table>", table);
   if (tableEnd === -1) throw new Error(`Google pricing: ${model} Standard table is unclosed`);
-  return tabText.slice(table, tableEnd).split(/^[ \t]*---[ \t]*$/m);
+  return rest.slice(table, tableEnd + "</table>".length);
 }
 
-function cellsOf(row) {
-  const cells = [];
-  for (const line of row.split("\n")) {
-    if (/^\s*$/.test(line)) continue;
-    const bullet = /^\s*\*\s+(.*)$/.exec(line);
-    if (bullet) cells.push([bullet[1].trim()]);
-    else if (cells.length) cells[cells.length - 1].push(line.trim());
-  }
-  return cells.map((c) => c.join(" "));
+function cellsOfRow(rowHtml) {
+  return [...rowHtml.matchAll(/<(?:th|td)\b[^>]*>([\s\S]*?)<\/(?:th|td)>/gi)].map((m) =>
+    m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+  );
 }
 
 const FEATURES = {
@@ -118,8 +113,8 @@ export function parseStandardTable(md) {
     const lines = sectionsByModel.get(model);
     if (!lines) throw new Error(`Google pricing: ${model} section missing`);
     const paid = {};
-    for (const row of standardTable(lines, model)) {
-      const cells = cellsOf(row);
+    for (const row of standardTable(lines, model).matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const cells = cellsOfRow(row[1]);
       const role = featureOf(cells[0]);
       if (!role || cells.length < 3) continue;
       if (paid[role]) throw new Error(`Google pricing: duplicate ${role} row for ${model}`);

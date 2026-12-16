@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-14",
+  "version": "2026-12-16",
   "enabled": true,
   "groups": [
     {
@@ -1915,6 +1915,33 @@
                   "output": 15,
                   "cacheRead": 0.2,
                   "cacheWrite": 5
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "tier": {
+                "limit": 272000,
+                "low": {
+                  "input": 8,
+                  "output": 40,
+                  "cacheRead": 0.4,
+                  "cacheWrite": 10
+                },
+                "high": {
+                  "input": 16,
+                  "output": 60,
+                  "cacheRead": 0.8,
+                  "cacheWrite": 20
                 }
               }
             }
@@ -4321,6 +4348,7 @@
     "openai-official:gpt-6.1-terra": "gpt-6.1-terra",
     "openai-official:gpt-6.2-astra": "gpt-6.2-astra",
     "openai-official:gpt-6.2-sol": "gpt-6.2-sol",
+    "openai-official:gpt-6.3-astra": "gpt-6.3-astra",
     "openai-official:o1": "o-1",
     "openai-official:o1-pro": "o-1-pro",
     "openai-official:o3": "o-3",
@@ -4556,6 +4584,7 @@
     "fp:gpt:6.1:base:terra": "gpt-6.1-terra",
     "fp:gpt:6.2:base:astra": "gpt-6.2-astra",
     "fp:gpt:6.2:base:sol": "gpt-6.2-sol",
+    "fp:gpt:6.3:base:astra": "gpt-6.3-astra",
     "fp:o:1:base:": "o-1",
     "fp:o:1:pro:": "o-1-pro",
     "fp:o:3:base:": "o-3",
