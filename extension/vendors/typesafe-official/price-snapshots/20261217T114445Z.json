@@ -1,0 +1,45 @@
+{
+  "capturedAt": "2026-12-17T11:44:45.128Z",
+  "source": "typesafe-official",
+  "models": {
+    "jev-1.16.0": {
+      "label": "jev-1.16.0",
+      "entry": {
+        "pricing": {
+          "flat": {
+            "input": 0.042,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    },
+    "jev-1.14.0": {
+      "label": "jev-1.14.0",
+      "entry": {
+        "pricing": {
+          "flat": {
+            "input": 0.042,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    },
+    "jev-1.13.0": {
+      "label": "jev-1.13.0",
+      "entry": {
+        "pricing": {
+          "flat": {
+            "input": 0.042,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    }
+  }
+}

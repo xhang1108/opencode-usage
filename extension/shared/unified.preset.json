@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-16",
+  "version": "2026-12-17",
   "enabled": true,
   "groups": [
     {
@@ -2310,6 +2310,22 @@
       ]
     },
     {
+      "id": "jev-1.16",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.042,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "kimi-2.5-k",
       "rates": [
         {
@@ -4437,6 +4453,7 @@
     "tencent-official:hy4-preview": "hy-4-preview",
     "typesafe-official:jev-1.13.0": "jev-1.13",
     "typesafe-official:jev-1.14.0": "jev-1.14",
+    "typesafe-official:jev-1.16.0": "jev-1.16",
     "minimax-official:MiniMax-M3": "minimax-3-m",
     "minimax-official:MiniMax-M3.1-Flash": "minimax-3.1-flash-m",
     "minimax-official:MiniMax-M4": "minimax-4-m",
@@ -4649,6 +4666,7 @@
     "fp:hy:4:flash:": "hy-4-flash",
     "fp:jev:1.13:base:": "jev-1.13",
     "fp:jev:1.14:base:": "jev-1.14",
+    "fp:jev:1.16:base:": "jev-1.16",
     "fp:minimax:3.1:flash:m": "minimax-3.1-flash-m",
     "fp:minimax:4:base:m": "minimax-4-m",
     "fp:minimax:4:base:m-highspeed": "minimax-4-m-highspeed",
