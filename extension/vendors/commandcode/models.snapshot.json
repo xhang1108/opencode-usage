@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-17T11:35:22.549Z",
+  "capturedAt": "2026-12-18T11:09:30.755Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -284,6 +284,14 @@
     {
       "id": "minimax/minimax-m4",
       "name": "MiniMax M4"
+    },
+    {
+      "id": "mistral/mistral-5-flash",
+      "name": "Mistral 5 Flash"
+    },
+    {
+      "id": "mistral/mistral-5-nano",
+      "name": "Mistral 5 Nano"
     },
     {
       "id": "mistral/mistral-large-4",
