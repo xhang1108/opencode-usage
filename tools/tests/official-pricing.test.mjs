@@ -755,7 +755,7 @@ test("minimax snapshot carries source and capturedAt", () => {
 });
 
 test("minimax parser reads blockquote [tab] Standard tables (live docs layout)", () => {
-  // The live docs wrap the Standard/Priority tables in "> [tab] ..." quotes;
+  // The docs wrap the Standard/Priority tables in "> [tab] ..." quotes;
   // the bare-**Standard** fixture above would otherwise parse only the lead
   // table (1 model) and trip the MIN_MODELS guard.
   const quoted = MINIMAX_MD.replaceAll("**Standard**", "[tab] Standard")
@@ -767,6 +767,77 @@ test("minimax parser reads blockquote [tab] Standard tables (live docs layout)",
   const models = parseMinimax(quoted);
   assert.deepEqual(Object.keys(models).sort(), ["MiniMax-M3", "MiniMax-M3.1-Flash"]);
   assert.equal(models["MiniMax-M3"].entry.pricing.flat.tier.low.input, 0.3);
+});
+
+test("minimax parser: Official Models + nested Legacy accordion, skips partner and third-party rows", () => {
+  const qh = MINIMAX_TABLE_HEADER.split("\n")
+    .map((l) => `> > ${l}`)
+    .join("\n");
+  const live = `# Pricing Overview
+
+## LLM
+
+### Official Models
+
+${MINIMAX_TABLE_HEADER}
+| **MiniMax-M4** | \\$0.80 | \\$3.10 | \\$0.05 |
+| **MiniMax-M4-Highspeed** | \\$1.60 | \\$6.20 | \\$0.10 |
+| **MiniMax-M4** US Hosting (by partners) | \\$1.20 | \\$4.65 | \\$0.075 |
+| **MiniMax-M4-Highspeed** US Hosting (by partners) | \\$2.40 | \\$9.30 | \\$0.15 |
+| **MiniMax-M3.1-Flash** | \\$0.15 | \\$0.60 | \\$0.015 |
+
+### Third-Party Models
+
+${MINIMAX_TABLE_HEADER}
+| **DeepSeek-Flash** (Peak) | \\$0.30 | \\$1.20 | \\$0.006 |
+| **DeepSeek-Flash** (Off-peak) | \\$0.15 | \\$0.60 | \\$0.003 |
+
+> [accordion] Legacy Models
+>
+> > [tab] Standard
+> >
+${qh}
+> > | **MiniMax-M3** = 512k input tokens Permanent 50% off | ~~\\$0.60~~ \\$0.30 | ~~\\$2.40~~ \\$1.20 | ~~\\$0.12~~ \\$0.06 |
+> > | **MiniMax-M3** > 512k input tokens\\* Permanent 50% off | ~~\\$1.20~~ \\$0.60 | ~~\\$4.80~~ \\$2.40 | ~~\\$0.24~~ \\$0.12 |
+>
+> > [tab] Priority\\*
+> >
+${qh}
+> > | **MiniMax-M3** = 512k input tokens Permanent 50% off | ~~\\$0.90~~ \\$0.45 | ~~\\$3.60~~ \\$1.80 | ~~\\$0.18~~ \\$0.09 |
+> > | **MiniMax-M3** > 512k input tokens Permanent 50% off | ~~\\$1.80~~ \\$0.90 | ~~\\$7.20~~ \\$3.60 | ~~\\$0.36~~ \\$0.18 |
+
+## Video
+
+| Model | Price |
+| :- | :- |
+| MiniMax-H3 | \\$0.13 |
+`;
+  const models = parseMinimax(live);
+  assert.deepEqual(Object.keys(models).sort(), [
+    "MiniMax-M3",
+    "MiniMax-M3.1-Flash",
+    "MiniMax-M4",
+    "MiniMax-M4-Highspeed",
+  ]);
+  // partner US Hosting rows must not overwrite the standard M4 prices
+  assert.deepEqual(models["MiniMax-M4"].entry.pricing.flat, {
+    input: 0.8,
+    output: 3.1,
+    cacheRead: 0.05,
+    cacheWrite: 0,
+  });
+  assert.deepEqual(models["MiniMax-M4-Highspeed"].entry.pricing.flat, {
+    input: 1.6,
+    output: 6.2,
+    cacheRead: 0.1,
+    cacheWrite: 0,
+  });
+  // nested legacy Standard tab still yields the 512k tier (not Priority 1.5x)
+  assert.deepEqual(models["MiniMax-M3"].entry.pricing.flat.tier, {
+    limit: 512000,
+    low: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0 },
+    high: { input: 0.6, output: 2.4, cacheRead: 0.12, cacheWrite: 0 },
+  });
 });
 
 // ---------------------------------------------------------------------------

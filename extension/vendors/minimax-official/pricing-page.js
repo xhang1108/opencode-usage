@@ -3,19 +3,32 @@
 // Pure (P9).
 //
 // Source: https://platform.minimax.io/docs/pricing/overview.md (the docs page
-// /docs/guides/pricing-paygo 308-redirects here). Layout, in order:
+// /docs/guides/pricing-paygo 308-redirects here). Layout (2026-12-19):
 //
 //   ## LLM
-//   | Model | Input $ / M tokens | Output $ / M tokens | Prompt caching Read $ / M tokens |
+//   ### Official Models
+//   | **MiniMax-M4** | $0.80 | $3.10 | $0.05 |
+//   | **MiniMax-M4-Highspeed** | $1.60 | $6.20 | $0.10 |
+//   | **MiniMax-M4** US Hosting (by partners) | $1.20 | $4.65 | $0.075 |
 //   | **MiniMax-M3.1-Flash** | $0.15 | $0.60 | $0.015 |
-//   **Standard**
-//   | **MiniMax-M3** ≤ 512k input tokens ... | ~~$0.60~~ $0.30 | ~~$2.40~~ $1.20 | ~~$0.12~~ $0.06 |
-//   | **MiniMax-M3** > 512k input tokens* ... | ~~$1.20~~ $0.60 | ~~$4.80~~ $2.40 | ~~$0.24~~ $0.12 |
-//   **Priority** ...
+//   ### Third-Party Models
+//   | **DeepSeek-Flash** (Peak) | $0.30 | $1.20 | $0.006 |
+//   > [accordion] Legacy Models
+//   > > [tab] Standard
+//   > > | **MiniMax-M3** = 512k input tokens ... | ~~$0.60~~ $0.30 | ...
+//   > > | **MiniMax-M3** > 512k input tokens* ... | ~~$1.20~~ $0.60 | ...
+//   > > [tab] Priority* ...
 //
 // Rules this parser enforces:
+//  * Only MiniMax ids are read; Third-Party Models (DeepSeek-Flash) are not
+//    part of this vendor's price list.
+//  * "US Hosting (by partners)" rows repeat the same official model id at the
+//    api-us.minimax.io partner rate; they are skipped so they neither overwrite
+//    the standard list price nor look like a duplicated flat row.
 //  * Only the Standard tier is read. The Priority table is the same models at
 //    1.5x for `service_tier: priority` and must never overwrite the list price.
+//  * Legacy Standard/Priority tabs are nested blockquotes ("> > ..."); all
+//    leading quote markers are stripped before reading tab labels and tables.
 //  * A struck-through promo is the old price: `~~$0.60~~ $0.30` is $0.30.
 //  * "> 512k input tokens" is the long-context leg, so the two M3 rows become
 //    one tiered entry (limit 512000) instead of two rival models.
@@ -53,16 +66,16 @@ function rowModel(cell) {
 }
 
 // md -> [{ label, header, rows }] ; label is the last standalone **Bold** line or
-// "> [tab] Standard" banner, "" for the lead table under "## LLM".
+// "[tab] Standard" banner, "" for the lead table under "## LLM".
 function tables(section) {
   const out = [];
   let label = "";
   let table = null;
   for (const raw of section.split("\n")) {
-    // The docs renderer wraps the Standard/Priority tables in a blockquote
-    // ("> | ..."), so strip one quote marker before reading the line.
-    const line = raw.trim().replace(/^>\s?/, "").trim();
-    // "**Standard**" / "**Priority**\*" (footnote marker) or "> [tab] Standard"
+    // The docs renderer wraps the legacy Standard/Priority tabs in nested
+    // blockquotes ("> > | ..."), so strip every quote marker before reading.
+    const line = raw.trim().replace(/^(?:>\s?)+/, "").trim();
+    // "**Standard**" / "**Priority**\*" (footnote marker) or "[tab] Standard"
     // start a new block.
     const tab = /^\[tab\]\s*(.+)$/i.exec(line);
     if (tab) {
@@ -112,6 +125,9 @@ export function parsePricingModels(md) {
     if (col.input < 0 || col.output < 0) throw new Error("MiniMax pricing: Input/Output columns missing");
     for (const cells of t.rows) {
       if (cells.length <= Math.max(col.input, col.output)) continue;
+      // US Hosting (by partners) rows repeat the same model id at the
+      // api-us.minimax.io partner rate, not the standard platform list price.
+      if (/\(\s*by partners\s*\)/i.test(cells[0])) continue;
       const row = rowModel(cells[0]);
       if (!row) continue;
       const pricing = {
