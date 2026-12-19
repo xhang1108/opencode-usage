@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-18T11:09:30.755Z",
+  "capturedAt": "2026-12-19T10:38:20.392Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -176,6 +176,10 @@
     {
       "id": "google/gemini-4-neon",
       "name": "Gemini 4 Neon"
+    },
+    {
+      "id": "google/gemini-helium",
+      "name": "Gemini Helium"
     },
     {
       "id": "gpt-5.3-codex",
