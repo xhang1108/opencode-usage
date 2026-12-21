@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-19T10:38:20.319Z",
+  "capturedAt": "2026-12-21T12:51:26.207Z",
   "models": [
     "beam-contributor",
     "claude-haiku-5-5",
@@ -11,6 +11,7 @@
     "gemini-decision-2",
     "gemini-embedding-2",
     "glm-5.3",
+    "glm-5.3-fast",
     "glm-5.3-flash",
     "glm-5.4",
     "gpt-5.6-luna",
@@ -24,6 +25,7 @@
     "jev-1.16",
     "kimi-k3",
     "kimi-k3.1-pro",
+    "kimi-k3.1-pro-fast",
     "longcat-2.5",
     "mimo-v2.6-flash",
     "mimo-v2.6-pro",
