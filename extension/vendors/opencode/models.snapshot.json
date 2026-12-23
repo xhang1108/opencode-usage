@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-21T12:51:26.207Z",
+  "capturedAt": "2026-12-23T12:10:13.057Z",
   "models": [
     "beam-contributor",
     "claude-haiku-5-5",
@@ -26,6 +26,7 @@
     "kimi-k3",
     "kimi-k3.1-pro",
     "kimi-k3.1-pro-fast",
+    "kimi-k3.2-flash",
     "longcat-2.5",
     "mimo-v2.6-flash",
     "mimo-v2.6-pro",
