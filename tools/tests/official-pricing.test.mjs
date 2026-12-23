@@ -1181,6 +1181,53 @@ test("subq parser reads Savant pricing from the official pricing grid", () => {
   });
 });
 
+const SUBQ_WAYS_HTML = `<section>
+  <div class="sv-ways">
+    <div class="sv-way">
+      <dl>
+        <div class="sv-way__row"><dt>Explorer</dt><dd><s>$50</s>$30 per month</dd></div>
+      </dl>
+    </div>
+    <div class="sv-way">
+      <dl>
+        <div class="sv-way__row"><dt>Input tokens</dt><dd><span data-promo data-promo-end="2026-12-28T08:00:00Z"><s><span class="vh">Was </span>$0.10</s><span class="vh">, now </span>$0.05</span><span data-promo-post data-promo-end="2026-12-28T08:00:00Z" hidden>$0.10</span><span class="vh"> per 1M tokens</span></dd></div>
+        <div class="sv-way__row"><dt>Output tokens</dt><dd><span data-promo data-promo-end="2026-12-28T08:00:00Z"><s><span class="vh">Was </span>$0.50</s><span class="vh">, now </span>$0.25</span><span data-promo-post data-promo-end="2026-12-28T08:00:00Z" hidden>$0.50</span><span class="vh"> per 1M tokens</span></dd></div>
+        <div class="sv-way__row"><dt>Cached input tokens</dt><dd><span data-promo data-promo-end="2026-12-28T08:00:00Z"><s><span class="vh">Was </span>$0.01</s><span class="vh">, now </span>$0.005</span><span data-promo-post data-promo-end="2026-12-28T08:00:00Z" hidden>$0.01</span><span class="vh"> per 1M tokens</span></dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="sv-pricing__cta"></div>
+</section>`;
+
+test("subq parser reads the post-promo list price from the redesigned ways layout", () => {
+  const models = parseSubq(SUBQ_WAYS_HTML);
+  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, {
+    input: 0.1,
+    output: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: 0,
+  });
+});
+
+test("subq parser reads plain row prices when no promo markup is present", () => {
+  const html = `<div class="sv-ways"><div class="sv-way"><dl>
+    <div class="sv-way__row"><dt>Input tokens</dt><dd>$0.12<span class="vh"> per 1M tokens</span></dd></div>
+    <div class="sv-way__row"><dt>Output tokens</dt><dd>$0.60<span class="vh"> per 1M tokens</span></dd></div>
+    <div class="sv-way__row"><dt>Cached input tokens</dt><dd>$0.02<span class="vh"> per 1M tokens</span></dd></div>
+  </dl></div></div><div class="sv-pricing__cta"></div>`;
+  const models = parseSubq(html);
+  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, {
+    input: 0.12,
+    output: 0.6,
+    cacheRead: 0.02,
+    cacheWrite: 0,
+  });
+});
+
+test("subq parser fails closed on an insane price in the ways layout", () => {
+  assert.throws(() => parseSubq(SUBQ_WAYS_HTML.replace("hidden>$0.10", "hidden>$0")), /insane prices/);
+});
+
 test("subq parser fails closed on missing grid or bad prices", () => {
   assert.throws(() => parseSubq("<div>no pricing</div>"), /pricing grid not found/);
   assert.throws(() => parseSubq(SUBQ_HTML.replace("$0.10", "$0")), /insane prices/);

@@ -2,10 +2,16 @@
 // Parse Subquadratic's official Savant pricing from https://subq.ai/.
 // Pure (P9).
 //
-// Layout: a `.sv-pricing__grid` with three `.sv-price` cards, each carrying
-// `.sv-price__num` ("$0.10") and `.sv-price__label`
-// ("Input tokens, per 1M" / "Output tokens, per 1M" /
-//  "Cached input tokens, per 1M"). USD per 1M tokens — no FX needed.
+// Layout (2026-12-23): a `.sv-ways` block with two `.sv-way` cards —
+// Subscriptions ($/month, ignored) and Pay as you go ("Per 1M tokens").
+// The pay-as-you-go card lists one `.sv-way__row` per price: a `<dt>` label
+// ("Input tokens" / "Output tokens" / "Cached input tokens") and a `<dd>`
+// price. During a promo the `<dd>` carries the struck list price and the sale
+// price in `[data-promo]`, plus the list price again in `[data-promo-post]`;
+// the post-promo list price is the one taken, so the promo window does not
+// record a fake price drop (and its end a fake rise). With no promo markup
+// the unstruck price is taken. The pre-2026-12-21 `.sv-pricing__grid` cards
+// are still accepted as a fallback. USD per 1M tokens — no FX needed.
 // Savant is the only model with a published per-token price on this page;
 // Snap is published as Free (see OVERRIDE_RATES in build-unified-preset.mjs).
 
@@ -18,26 +24,57 @@ function money(raw) {
   return m ? Number(m[1]) : NaN;
 }
 
+function stripTags(raw) {
+  return String(raw || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// One `.sv-way__row` price cell -> the list price. `[data-promo-post]` holds
+// the list price while a promo runs; without promo markup, drop struck and
+// hidden fragments and read the remaining price.
+function rowPrice(dd) {
+  const post = /data-promo-post[^>]*>([^<]*)/i.exec(dd);
+  if (post) return money(post[1]);
+  const plain = String(dd || "")
+    .replace(/<s\b[^>]*>[\s\S]*?<\/s>/gi, " ")
+    .replace(/<span\b[^>]*\bhidden\b[^>]*>[\s\S]*?<\/span>/gi, " ");
+  return money(stripTags(plain));
+}
+
+function pairsFromWays(text) {
+  const scope = /<div class="sv-ways">([\s\S]*?)<div class="sv-pricing__cta">/i.exec(text);
+  const body = scope ? scope[1] : text;
+  const pairs = [];
+  const rowRe = /<div class="sv-way__row">\s*<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>\s*<\/div>/gi;
+  let m;
+  while ((m = rowRe.exec(body)) !== null) {
+    pairs.push({ label: stripTags(m[1]), value: rowPrice(m[2]) });
+  }
+  return pairs;
+}
+
+function pairsFromGrid(text) {
+  const gridMatch = /<div class="sv-pricing__grid">([\s\S]*?)<\/div>\s*<div class="sv-pricing__cta">/i.exec(text);
+  if (!gridMatch) return [];
+  const pairs = [];
+  const blockRe = /<div class="sv-price">\s*<span class="sv-price__num">([^<]*)<\/span>\s*<span class="sv-price__label">([^<]*)<\/span>\s*<\/div>/gi;
+  let m;
+  while ((m = blockRe.exec(gridMatch[1])) !== null) {
+    pairs.push({ label: m[2].trim(), value: money(m[1]) });
+  }
+  return pairs;
+}
+
 // html -> { "<id>": { label, entry } }
 export function parsePricingModels(html) {
   const text = String(html || "");
-  const gridMatch = /<div class="sv-pricing__grid">([\s\S]*?)<\/div>\s*<div class="sv-pricing__cta">/i.exec(text);
-  if (!gridMatch) throw new Error("SubQ pricing: pricing grid not found");
-  const grid = gridMatch[1];
-
-  const blockRe = /<div class="sv-price">\s*<span class="sv-price__num">([^<]*)<\/span>\s*<span class="sv-price__label">([^<]*)<\/span>\s*<\/div>/gi;
-  const pairs = [];
-  let m;
-  while ((m = blockRe.exec(grid)) !== null) {
-    pairs.push({ num: m[1].trim(), label: m[2].trim() });
-  }
-  if (pairs.length === 0) throw new Error("SubQ pricing: no price cards parsed");
+  let pairs = pairsFromWays(text);
+  if (pairs.length === 0) pairs = pairsFromGrid(text);
+  if (pairs.length === 0) throw new Error("SubQ pricing: pricing grid not found");
 
   let input = NaN;
   let output = NaN;
   let cacheRead = NaN;
-  for (const { num, label } of pairs) {
-    const value = money(num);
+  for (const { label, value } of pairs) {
     if (/cached/i.test(label)) cacheRead = value;
     else if (/input/i.test(label)) input = value;
     else if (/output/i.test(label)) output = value;
