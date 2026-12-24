@@ -93,12 +93,16 @@ test("MEC-C19/R20: null windows render NO RATES (no crash); timeline rebuilds on
   assert.equal(statusEl.textContent, "NO RATES");
 
   const afterFirst = sets;
+  // Empty windows -> populated windows in the same hour MUST repaint: the
+  // dashboard's first render can precede the rate config load, and a stale
+  // all-grey timeline otherwise survives until the next hour rollover.
   renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, WINDOW, new Date(2026, 8, 16, 7, 45));
-  assert.equal(sets, afterFirst, "same-hour re-render must not rebuild the 24 segments");
+  assert.equal(sets, afterFirst + 1, "changed peak windows rebuild the timeline in the same hour");
+  assert.match(timelineEl.innerHTML, /class="seg peak/);
   renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, WINDOW, new Date(2026, 8, 16, 7, 59));
-  assert.equal(sets, afterFirst);
+  assert.equal(sets, afterFirst + 1, "same windows, same hour must not rebuild");
   renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, WINDOW, new Date(2026, 8, 16, 8, 0));
-  assert.equal(sets, afterFirst + 1, "hour rollover rebuilds once");
+  assert.equal(sets, afterFirst + 2, "hour rollover rebuilds once");
 });
 
 test("renderTimeReminderCard tolerates a caller that renders only part of the card", () => {

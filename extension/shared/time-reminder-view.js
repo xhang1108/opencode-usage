@@ -36,9 +36,13 @@ export function renderTimeReminderCard({ statusEl, countdownEl, timelineEl }, pe
 
   if (timelineEl) {
     // MEC-R20: segments only change when the local hour rolls over (the
-    // "now" outline + peak classification are hour-granular), so the 1s
-    // ticker only needs to rebuild the 24-segment HTML once per hour.
-    const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}T${now.getHours()}`;
+    // "now" outline + peak classification are hour-granular) or when the peak
+    // windows themselves change, so the 1s ticker only rebuilds the 24-segment
+    // HTML on those events. The window signature is part of the key: the
+    // dashboard's first render can happen before its rate config loads (empty
+    // windows), and the later populated windows must repaint the timeline in
+    // the same hour instead of leaving every segment grey.
+    const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}T${now.getHours()}|${JSON.stringify(windows)}`;
     if (timelineEl !== lastTimelineEl || key !== lastTimelineKey) {
       timelineEl.innerHTML = timelineSegmentsHTML(windows, now);
       lastTimelineEl = timelineEl;

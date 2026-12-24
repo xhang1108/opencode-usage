@@ -79,7 +79,11 @@ export function createTimeReminder({ getRateModels }) {
     const names = populateTimeModels();
     const stored = await loadTimeModel();
     const storedValid = stored === "" || names.includes(stored);
-    const selected = storedValid ? stored || "" : names[0] || "";
+    // An empty model list can mean the rate config has not finished loading
+    // yet (dashboard init runs beside loadFromExtension). Keep the stored pick
+    // in that case instead of overwriting it with "" — the reload that follows
+    // the config load reconciles it against the real list.
+    const selected = names.length === 0 ? stored || "" : storedValid ? stored || "" : names[0] || "";
     timeModelEl.value = selected;
     timeSelectedModel = selected;
     ensureTimeSelect().refresh();

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.2 - 2026-12-25
+
+Patch release. No storage migration is required.
+
+### Fixed
+
+- **Time reminder timeline repaints when peak windows arrive or change.** The 24h timeline cache key now includes the peak windows, so a dashboard render that happens before its rate config loads (or after picking another model) no longer stays all grey for the rest of the hour while the badge and countdown are already correct.
+- **Startup no longer clears the saved reminder model.** While the dashboard's rate config is still loading, the empty model list keeps the stored selection instead of overwriting it with an empty string.
+
 ## 1.9.1 - 2026-12-15
 
 Hardening release: corrupt or truncated data now fails loudly instead of silently mis-pricing or double-counting, concurrent syncs can no longer lose batches, and the daily price pipeline reports failures instead of false success. No storage migration is required; existing records and old backups remain readable.
