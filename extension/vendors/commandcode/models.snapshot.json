@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-23T12:10:13.159Z",
+  "capturedAt": "2026-12-24T12:18:36.334Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -400,6 +400,10 @@
     {
       "id": "tencent/hy4-preview",
       "name": "Tencent Hy4 Preview"
+    },
+    {
+      "id": "tencent/hy4.1-flash",
+      "name": "Tencent Hy4.1 Flash"
     },
     {
       "id": "thinkingmachines/inkling",
