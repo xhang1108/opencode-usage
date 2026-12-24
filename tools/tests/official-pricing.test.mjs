@@ -1171,14 +1171,17 @@ const SUBQ_HTML = `<section>
   <div class="sv-pricing__cta"></div>
 </section>`;
 
+const SUBQ_EXPECTED = {
+  input: 0.1,
+  output: 0.5,
+  cacheRead: 0.01,
+  cacheWrite: 0,
+};
+
 test("subq parser reads Savant pricing from the official pricing grid", () => {
   const models = parseSubq(SUBQ_HTML);
-  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, {
-    input: 0.1,
-    output: 0.5,
-    cacheRead: 0.01,
-    cacheWrite: 0,
-  });
+  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, SUBQ_EXPECTED);
+  assert.deepEqual(models["subq-savant-1.5"].entry.pricing.flat, SUBQ_EXPECTED);
 });
 
 const SUBQ_WAYS_HTML = `<section>
@@ -1201,12 +1204,8 @@ const SUBQ_WAYS_HTML = `<section>
 
 test("subq parser reads the post-promo list price from the redesigned ways layout", () => {
   const models = parseSubq(SUBQ_WAYS_HTML);
-  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, {
-    input: 0.1,
-    output: 0.5,
-    cacheRead: 0.01,
-    cacheWrite: 0,
-  });
+  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, SUBQ_EXPECTED);
+  assert.deepEqual(models["subq-savant-1.5"].entry.pricing.flat, SUBQ_EXPECTED);
 });
 
 test("subq parser reads plain row prices when no promo markup is present", () => {
@@ -1216,12 +1215,9 @@ test("subq parser reads plain row prices when no promo markup is present", () =>
     <div class="sv-way__row"><dt>Cached input tokens</dt><dd>$0.02<span class="vh"> per 1M tokens</span></dd></div>
   </dl></div></div><div class="sv-pricing__cta"></div>`;
   const models = parseSubq(html);
-  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, {
-    input: 0.12,
-    output: 0.6,
-    cacheRead: 0.02,
-    cacheWrite: 0,
-  });
+  const flat = { input: 0.12, output: 0.6, cacheRead: 0.02, cacheWrite: 0 };
+  assert.deepEqual(models["subq-savant-1.4"].entry.pricing.flat, flat);
+  assert.deepEqual(models["subq-savant-1.5"].entry.pricing.flat, flat);
 });
 
 test("subq parser fails closed on an insane price in the ways layout", () => {
@@ -1238,4 +1234,9 @@ test("subq snapshot carries source and capturedAt", () => {
   assert.equal(snap.source, "subq-official");
   assert.equal(snap.capturedAt, "2026-12-08T00:00:00.000Z");
   assert.ok(snap.models["subq-savant-1.4"]);
+  assert.ok(snap.models["subq-savant-1.5"]);
+  assert.deepEqual(snap.models["subq-savant-1.5"], {
+    label: "SubQ Savant 1.5",
+    entry: { pricing: { flat: SUBQ_EXPECTED } },
+  });
 });

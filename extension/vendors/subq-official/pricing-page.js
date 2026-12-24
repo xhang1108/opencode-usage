@@ -14,10 +14,16 @@
 // are still accepted as a fallback. USD per 1M tokens — no FX needed.
 // Savant is the only model with a published per-token price on this page;
 // Snap is published as Free (see OVERRIDE_RATES in build-unified-preset.mjs).
+// One Savant price card covers both Savant 1.4 and 1.5 at identical list rates
+// ($0.10 / $0.50 / $0.01 per 1M; see the 2026-12-21 Savant 1.5 launch post),
+// so both ids are emitted to keep their price history independent.
 
 export const SUBQ_SOURCE = "subq-official";
 
-const ANCHOR = "subq-savant-1.4";
+const SAVANT_MODELS = [
+  { id: "subq-savant-1.4", label: "SubQ Savant 1.4" },
+  { id: "subq-savant-1.5", label: "SubQ Savant 1.5" },
+];
 
 function money(raw) {
   const m = /\$\s*([0-9.]+)/.exec(String(raw || ""));
@@ -87,21 +93,15 @@ export function parsePricingModels(html) {
     throw new Error(`SubQ pricing: insane prices (input=${input}, output=${output}, cacheRead=${cacheRead})`);
   }
 
-  const entry = {
-    pricing: {
-      flat: {
-        input,
-        output,
-        cacheRead,
-        cacheWrite: 0,
-      },
-    },
-  };
-
   const out = {};
-  out[ANCHOR] = { label: "SubQ Savant 1.4", entry };
+  for (const { id, label } of SAVANT_MODELS) {
+    out[id] = {
+      label,
+      entry: { pricing: { flat: { input, output, cacheRead, cacheWrite: 0 } } },
+    };
+  }
 
-  // The single anchored model above is the whole snapshot by construction;
+  // The single Savant card above is the whole snapshot by construction;
   // the finite/insane price checks already failed closed on a broken parse.
   return out;
 }
