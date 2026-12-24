@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-17",
+  "version": "2026-12-24",
   "enabled": true,
   "groups": [
     {
@@ -2262,6 +2262,22 @@
       ]
     },
     {
+      "id": "hy-4.1-flash",
+      "rates": [
+        {
+          "from": null,
+          "pricing": {
+            "flat": {
+              "input": 0.07,
+              "output": 0.281,
+              "cacheRead": 0.003,
+              "cacheWrite": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "iceman-contributor",
       "rates": [
         {
@@ -4451,6 +4467,7 @@
     "tencent-official:hy4": "hy-4",
     "tencent-official:hy4-flash": "hy-4-flash",
     "tencent-official:hy4-preview": "hy-4-preview",
+    "tencent-official:hy4.1-flash": "hy-4.1-flash",
     "typesafe-official:jev-1.13.0": "jev-1.13",
     "typesafe-official:jev-1.14.0": "jev-1.14",
     "typesafe-official:jev-1.16.0": "jev-1.16",
@@ -4664,6 +4681,7 @@
     "fp:qwq:0:plus:": "qwq-plus",
     "fp:hy:4:base:": "hy-4",
     "fp:hy:4:flash:": "hy-4-flash",
+    "fp:hy:4.1:flash:": "hy-4.1-flash",
     "fp:jev:1.13:base:": "jev-1.13",
     "fp:jev:1.14:base:": "jev-1.14",
     "fp:jev:1.16:base:": "jev-1.16",
