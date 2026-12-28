@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-24T12:18:36.334Z",
+  "capturedAt": "2026-12-28T14:04:31.643Z",
   "models": [
     {
       "id": "MiniMaxAI/MiniMax-M2.5",
@@ -314,10 +314,6 @@
       "name": "Kimi K2.5"
     },
     {
-      "id": "moonshotai/Kimi-K2.6",
-      "name": "Kimi K2.6"
-    },
-    {
       "id": "moonshotai/Kimi-K2.7-Code",
       "name": "Kimi K2.7 Code"
     },
@@ -332,6 +328,10 @@
     {
       "id": "moonshotai/Kimi-K3.1-Pro",
       "name": "Kimi K3.1 Pro"
+    },
+    {
+      "id": "moonshotai/Kimi-K3.2-Flash",
+      "name": "Kimi K3.2 Flash"
     },
     {
       "id": "nvidia/nemotron-3-ultra-550b-a55b",
